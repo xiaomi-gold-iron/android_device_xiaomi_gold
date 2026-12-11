@@ -1,39 +1,38 @@
 # Redmi Note 13 5G/13R Pro/POCO X6 Neo 5G (gold/iron) Device Tree
 
-Device tree for LineageOS 24.0 (Android 17). It is checked out at `device/xiaomi/gold`.
+Device tree for RisingOS Revived (Android 17). It is checked out at `device/xiaomi/gold`.
 
 | | |
 | --- | --- |
-| Releases, what works, tested models | [lineageos-gold](https://github.com/Star-caorui/lineageos-gold#readme) |
-| Known issues, what is untested or not done | [GitHub Issues](https://github.com/Star-caorui/lineageos-gold/issues) |
-| How to build | [lineageos-gold](https://github.com/Star-caorui/lineageos-gold#building) |
-| Kernel and modules | Prebuilt, from a tag of [android_kernel_xiaomi_gold](https://github.com/Star-caorui/android_kernel_xiaomi_gold)'s `release` branch at `device/xiaomi/gold-kernel`; how it is built, on Google's GKI builds, and how the modules compare with stock's is in its [`kleaf/`](https://github.com/Star-caorui/android_kernel_xiaomi_gold/tree/lineage-24.0/kleaf#readme) |
-| Proprietary files | [android_vendor_xiaomi_gold](https://github.com/Star-caorui/android_vendor_xiaomi_gold/tree/lineage-24.0#readme) |
+| Releases, what works, tested models | [risingos-gold](https://github.com/ayusc/risingos-gold#readme) |
+| Known issues, what is untested or not done | [GitHub Issues](https://github.com/ayusc/risingos-gold/issues) |
+| How to build | [local_manifests](https://github.com/ayusc/local_manifests/tree/lineage-24.0#readme) |
+| Kernel and modules | Prebuilt from [android_kernel_xiaomi_gold_manifest](https://github.com/Star-caorui/android_kernel_xiaomi_gold_manifest#readme) |
+| Proprietary files | [android_vendor_xiaomi_gold](https://github.com/ayusc/android_vendor_xiaomi_gold/tree/lineage-24.0#readme) |
 
 ## Origin
 
-Forked from [Dhterech's tree](https://github.com/Dhterech/android_device_xiaomi_gold) at `6c5bdc8` and maintained on its own since: [our commits](https://github.com/Star-caorui/android_device_xiaomi_gold/compare/6c5bdc8...lineage-24.0).
+Forked from [Dhterech's tree](https://github.com/Dhterech/android_device_xiaomi_gold) at `6c5bdc8` and maintained on its own since: [our commits](https://github.com/ayusc/android_device_xiaomi_gold/compare/6c5bdc8...lineage-24.0).
 
 ## Scripts
 
 | Script | What it fills |
 | --- | --- |
-| `extract-files.py` | `vendor/xiaomi/gold`, kept as [android_vendor_xiaomi_gold](https://github.com/Star-caorui/android_vendor_xiaomi_gold/tree/lineage-24.0#regenerating), from the stock package |
+| `extract-files.py` | `vendor/xiaomi/gold`, kept as [android_vendor_xiaomi_gold](https://github.com/ayusc/android_vendor_xiaomi_gold/tree/lineage-24.0#regenerating), from the stock package |
 | `patches/apply.sh lineage` | Commits that ROM's platform patches below onto the synced projects; run it after every `repo sync`. A patch that is already in the sources is skipped and named, and one that does not apply stops it |
 
 ## Platform patches
 
-`patches/<rom>/<project path>/` holds what the build changes outside this tree, applied on top of that ROM's projects as they are synced.
+`patches/lineage/<project path>/` holds the RisingOS platform patches applied on top of synced projects after `repo sync` via `patches/apply.sh lineage`:
 
-LineageOS (`patches/lineage/`):
-
-| Project | Patch | From |
-| --- | --- | --- |
-| `packages/apps/Updater` | Updater: Draw the banner pattern once | Ours, under review: [508380](https://review.lineageos.org/c/LineageOS/android_packages_apps_Updater/+/508380) |
-| `packages/modules/Bluetooth` | a2dp: Skip audio context reconfig for SW codecs | Ours, under review: [508408](https://review.lineageos.org/c/LineageOS/android_packages_modules_Bluetooth/+/508408) |
-| `external/setupcompat` | partnerconfig: Stop looking up a missing partner provider on every call (the setup wizard's language list stuttered without Google's setup wizard) | Ours, not sent upstream |
-| `system/core` | fastbootd: Always return false for GetDeviceLockStatus() | Mashopy's, from [Nothing-2A](https://github.com/Nothing-2A/android_system_core/commit/0d5990a96c5e6a404887f5575c5d00bcbbaaef74), for LKs patched with fenrir |
-| `system/fs/fs_mgr` | libfs_avb: Allow LKs patched with fenrir to boot on AOSP | Mashopy's, from [Nothing-2A](https://github.com/Nothing-2A/android_system_core/commit/8ff6e7a68523c3b870d8dcd5713c71ea15b43dd2) |
+| Area | Summary |
+| --- | --- |
+| `bionic`, `system/sepolicy` | Shield custom ROM artifacts for untrusted apps while protecting `app_zygote` and hardening `su` transitions |
+| `frameworks/base`, `packages/apps/Personalizations` | Cutout progress ring & Dynamic Island positioning/sizing/sync fixes, anti-flicker refresh rate zones, secondary seed theming, and battery/radio stats fixes |
+| `packages/apps/Updater` | Separate GAPPS/Vanilla OTA JSON feeds and changelog URL on `ayusc/risingos-gold` |
+| `hardware/mediatek`, `packages/modules/Bluetooth`, `external/setupcompat` | MediaTek 64-bit PowerOffAlarm & boot header fixes, SW codec A2DP fix, and missing partner provider lookup fix |
+| `system/core`, `system/fs/fs_mgr` | Allow `kaeru`-patched bootloaders (`fastbootd` lock status and AVB checks) |
+| `vendor/lineage`, `vendor/rising`, `vendor/pixel-style`, `vendor/google/apps/SettingsGoogle` | Overlay/addon.d cleanups, avatar picker target fixes, and fastboot script packaging |
 
 ## Kernel modules
 
