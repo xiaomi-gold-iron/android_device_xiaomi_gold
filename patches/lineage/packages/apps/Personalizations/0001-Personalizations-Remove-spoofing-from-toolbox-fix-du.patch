@@ -1,0 +1,94 @@
+From ea0f61db04dba1efdbced7c0512de126ede6e35f Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 13:40:56 +0000
+Subject: [PATCH 1/6] Personalizations: Remove spoofing from toolbox, fix
+ duplicate network traffic, and update cutout progress defaults
+
+---
+ res/xml/cutout_progress_settings.xml   | 4 ++--
+ res/xml/rising_settings_extras.xml     | 4 ++--
+ res/xml/rising_settings_status_bar.xml | 5 -----
+ res/xml/rising_settings_toolbox.xml    | 7 -------
+ 4 files changed, 4 insertions(+), 16 deletions(-)
+
+diff --git a/res/xml/cutout_progress_settings.xml b/res/xml/cutout_progress_settings.xml
+index e0ff9e5..823df29 100644
+--- a/res/xml/cutout_progress_settings.xml
++++ b/res/xml/cutout_progress_settings.xml
+@@ -80,7 +80,7 @@
+         android:key="cutout_progress_ring_gap_x1000"
+         android:title="@string/cutout_progress_ring_gap_title"
+         android:max="2000"
+-        settings:min="1000"
++        settings:min="800"
+         settings:interval="10"
+         settings:units=" (×0.001)"
+         android:defaultValue="1160"
+@@ -347,7 +347,7 @@
+             settings:min="-200"
+             settings:interval="5"
+             settings:units=" (×0.1 dp)"
+-            android:defaultValue="0" />
++            android:defaultValue="20" />
+ 
+     </PreferenceCategory>
+ 
+diff --git a/res/xml/rising_settings_extras.xml b/res/xml/rising_settings_extras.xml
+index d2093ae..264f80f 100644
+--- a/res/xml/rising_settings_extras.xml
++++ b/res/xml/rising_settings_extras.xml
+@@ -25,7 +25,7 @@
+             android:key="penguin_glass_tab_bars"
+             android:title="@string/penguin_glass_tab_bars_title"
+             android:summary="@string/penguin_glass_tab_bars_summary"
+-            android:defaultValue="true"
++            android:defaultValue="false"
+             app:position="top" />
+ 
+         <!-- Dialog and toast blur -->
+@@ -68,7 +68,7 @@
+             android:key="screenshot_clipboard_only"
+             android:title="@string/screenshot_clipboard_only_title"
+             android:summary="@string/screenshot_clipboard_only_summary"
+-            android:defaultValue="true" />
++            android:defaultValue="false" />
+ 
+         <!-- Gaming mode -->
+         <com.android.settings.preferences.ui.AdaptivePreference
+diff --git a/res/xml/rising_settings_status_bar.xml b/res/xml/rising_settings_status_bar.xml
+index 196f7a2..1fb567f 100644
+--- a/res/xml/rising_settings_status_bar.xml
++++ b/res/xml/rising_settings_status_bar.xml
+@@ -102,11 +102,6 @@
+             android:summary="@string/status_bar_lyric_summary"
+             android:fragment="com.rising.settings.fragments.statusbar.StatusbarLyricSettings" />
+ 
+-        <com.android.settings.preferences.ui.AdaptivePreference
+-            android:key="network_traffic_settings"
+-            android:title="@string/network_traffic_settings_title"
+-            android:summary="@string/network_traffic_settings_summary"
+-            android:fragment="com.rising.settings.fragments.statusbar.NetworkTrafficSettings" />
+ 
+         <com.android.settings.preferences.SystemSettingSwitchPreference
+             android:key="wifi_standard_icon"
+diff --git a/res/xml/rising_settings_toolbox.xml b/res/xml/rising_settings_toolbox.xml
+index db81732..b2d00c8 100644
+--- a/res/xml/rising_settings_toolbox.xml
++++ b/res/xml/rising_settings_toolbox.xml
+@@ -35,13 +35,6 @@
+             android:summary="@string/security_summary"
+             android:fragment="com.rising.settings.fragments.Security" />
+ 
+-        <com.android.settings.preferences.ui.AdaptivePreference
+-            android:key="spoofing"
+-            android:icon="@drawable/ic_key"
+-            android:title="@string/spoofing_title"
+-            android:summary="@string/spoofing_title_summary"
+-            android:fragment="com.rising.settings.fragments.Spoof" />
+-
+        <!-- QuickSwitch -->
+         <com.android.settings.preferences.ui.AdaptivePreference
+             android:key="quickswitch"
+-- 
+2.43.0
+

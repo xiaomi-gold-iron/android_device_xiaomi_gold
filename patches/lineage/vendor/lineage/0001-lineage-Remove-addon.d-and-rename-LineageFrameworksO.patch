@@ -1,0 +1,69 @@
+From 28fa1abf6468fff60ae87fc8a92c8559fc1affe6 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:28 +0000
+Subject: [PATCH] lineage: Remove addon.d and rename LineageFrameworksOverlay
+ to FrameworksCustomOverlay
+
+---
+ config/common.mk                                       | 10 +++++-----
+ .../rro_packages/LineageFrameworksOverlay/Android.bp   |  2 +-
+ .../LineageFrameworksOverlay/AndroidManifest.xml       |  2 +-
+ 3 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/config/common.mk b/config/common.mk
+index 4627caa..1934b75 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -98,11 +98,11 @@ PRODUCT_COPY_FILES += \
+     vendor/lineage/prebuilt/common/bin/backuptool.sh:install/bin/backuptool.sh \
+     vendor/lineage/prebuilt/common/bin/backuptool.functions:install/bin/backuptool.functions
+ 
+-PRODUCT_PACKAGES += \
+-    50-lineage.sh
++# PRODUCT_PACKAGES += \
++#    50-lineage.sh
+ 
+-PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
+-    system/addon.d/50-lineage.sh
++# PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
++#    system/addon.d/50-lineage.sh
+ 
+ ifneq ($(strip $(AB_OTA_PARTITIONS) $(AB_OTA_POSTINSTALL_CONFIG)),)
+ PRODUCT_COPY_FILES += \
+@@ -405,7 +405,7 @@ PRODUCT_PACKAGE_OVERLAYS += \
+ 
+ PRODUCT_PACKAGES += \
+     DocumentsUIOverlay \
+-    LineageFrameworksOverlay \
++    FrameworksCustomOverlay \
+     NetworkStackOverlay \
+     NfcOverlay \
+     PermissionControllerOverlay \
+diff --git a/overlay/rro_packages/LineageFrameworksOverlay/Android.bp b/overlay/rro_packages/LineageFrameworksOverlay/Android.bp
+index dd1ef89..4bbddcc 100644
+--- a/overlay/rro_packages/LineageFrameworksOverlay/Android.bp
++++ b/overlay/rro_packages/LineageFrameworksOverlay/Android.bp
+@@ -4,6 +4,6 @@
+ //
+ 
+ runtime_resource_overlay {
+-    name: "LineageFrameworksOverlay",
++    name: "FrameworksCustomOverlay",
+     system_ext_specific: true,
+ }
+diff --git a/overlay/rro_packages/LineageFrameworksOverlay/AndroidManifest.xml b/overlay/rro_packages/LineageFrameworksOverlay/AndroidManifest.xml
+index 0de48af..436250c 100644
+--- a/overlay/rro_packages/LineageFrameworksOverlay/AndroidManifest.xml
++++ b/overlay/rro_packages/LineageFrameworksOverlay/AndroidManifest.xml
+@@ -4,7 +4,7 @@
+      SPDX-License-Identifier: Apache-2.0
+ -->
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-    package="android.overlay.lineage">
++    package="android.overlay.custom">
+ 
+     <overlay
+         android:isStatic="true"
+-- 
+2.43.0
+

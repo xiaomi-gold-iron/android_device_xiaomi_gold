@@ -1,0 +1,102 @@
+From 9e9210f12c2f8186525229dec0922b661155efbd Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 11:17:29 +0000
+Subject: [PATCH 11/13] ComputerEngine: Prevent orphan task and permission
+ visibility discrepancies
+
+- Expose isRomPackage and sanitizeRomPackageName in AppsFilterBase
+- Map hidden ROM packages to standard AOSP package names in getPackagesForUid
+- Restrict checkUidPermission for unprivileged callers when packages are unassociated
+---
+ .../com/android/server/pm/AppsFilterBase.java | 18 ++++++++++++-
+ .../com/android/server/pm/ComputerEngine.java | 26 ++++++++++++++-----
+ 2 files changed, 37 insertions(+), 7 deletions(-)
+
+diff --git a/services/core/java/com/android/server/pm/AppsFilterBase.java b/services/core/java/com/android/server/pm/AppsFilterBase.java
+index 02e7af441..cc9ce02fe 100644
+--- a/services/core/java/com/android/server/pm/AppsFilterBase.java
++++ b/services/core/java/com/android/server/pm/AppsFilterBase.java
+@@ -384,7 +384,7 @@ public abstract class AppsFilterBase implements AppsFilterSnapshot {
+             "lineageos.platform"
+     );
+ 
+-    private static boolean isRomPackage(@NonNull String packageName) {
++    public static boolean isRomPackage(@NonNull String packageName) {
+         return packageName.startsWith("org.lineageos.")
+                 || packageName.startsWith("com.libremobileos.")
+                 || packageName.startsWith("com.crdroid.")
+@@ -397,6 +397,22 @@ public abstract class AppsFilterBase implements AppsFilterSnapshot {
+                 || packageName.startsWith("org.protonaosp.");
+     }
+ 
++    public static String sanitizeRomPackageName(@NonNull String packageName) {
++        if (packageName.startsWith("org.lineageos.")) {
++            return "com.android." + packageName.substring("org.lineageos.".length());
++        } else if (packageName.startsWith("co.aospa.")) {
++            return "com.android." + packageName.substring("co.aospa.".length());
++        } else if (packageName.startsWith("com.crdroid.")) {
++            return "com.android." + packageName.substring("com.crdroid.".length());
++        } else if (packageName.startsWith("com.libremobileos.")) {
++            return "com.android." + packageName.substring("com.libremobileos.".length());
++        } else if (packageName.startsWith("org.evolution.")) {
++            return "com.android." + packageName.substring("org.evolution.".length());
++        }
++        final int lastDot = packageName.lastIndexOf(".");
++        return lastDot >= 0 ? "com.android." + packageName.substring(lastDot + 1) : "com.android." + packageName;
++    }
++
+     public static boolean shouldHideFromUid(@NonNull Computer snapshot, int callingUid,
+             @Nullable String targetPackageName) {
+         if (!isHiddenPackage(targetPackageName)) {
+diff --git a/services/core/java/com/android/server/pm/ComputerEngine.java b/services/core/java/com/android/server/pm/ComputerEngine.java
+index e6c25d8db..cd35047ac 100644
+--- a/services/core/java/com/android/server/pm/ComputerEngine.java
++++ b/services/core/java/com/android/server/pm/ComputerEngine.java
+@@ -2307,17 +2307,23 @@ public class ComputerEngine implements Computer {
+             int i = 0;
+             for (int index = 0; index < n; index++) {
+                 final PackageStateInternal ps = packageStates.valueAt(index);
+-                if (ps.getUserStateOrDefault(userId).isInstalled()
+-                        && !shouldFilterApplication(ps, callingUid, userId)) {
+-                    res[i++] = ps.getPackageName();
++                if (ps.getUserStateOrDefault(userId).isInstalled()) {
++                    if (!shouldFilterApplication(ps, callingUid, userId)) {
++                        res[i++] = ps.getPackageName();
++                    } else if (AppsFilterBase.isRomPackage(ps.getPackageName())) {
++                        res[i++] = AppsFilterBase.sanitizeRomPackageName(ps.getPackageName());
++                    }
+                 }
+             }
+             return ArrayUtils.trimToSize(res, i);
+         } else if (obj instanceof PackageStateInternal) {
+             final PackageStateInternal ps = (PackageStateInternal) obj;
+-            if (ps.getUserStateOrDefault(userId).isInstalled()
+-                    && !shouldFilterApplication(ps, callingUid, userId)) {
+-                return new String[]{ps.getPackageName()};
++            if (ps.getUserStateOrDefault(userId).isInstalled()) {
++                if (!shouldFilterApplication(ps, callingUid, userId)) {
++                    return new String[]{ps.getPackageName()};
++                } else if (AppsFilterBase.isRomPackage(ps.getPackageName())) {
++                    return new String[]{AppsFilterBase.sanitizeRomPackageName(ps.getPackageName())};
++                }
+             }
+         }
+         return null;
+@@ -3005,6 +3011,14 @@ public class ComputerEngine implements Computer {
+ 
+     // NOTE: Can't remove without a major refactor. Keep around for now.
+     public final int checkUidPermission(String permName, int uid) {
++        final int callingUid = Binder.getCallingUid();
++        final int callingAppId = UserHandle.getAppId(callingUid);
++        if (callingAppId >= Process.FIRST_APPLICATION_UID && uid != callingUid) {
++            final String[] packages = getPackagesForUid(uid);
++            if (packages == null || packages.length == 0) {
++                return PackageManager.PERMISSION_DENIED;
++            }
++        }
+         return mPermissionManager.checkUidPermission(uid, permName, Context.DEVICE_ID_DEFAULT);
+     }
+ 
+-- 
+2.43.0
+

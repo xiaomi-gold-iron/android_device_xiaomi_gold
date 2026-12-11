@@ -1,0 +1,47 @@
+From 758b89c007bb5ad10633873a4cec01a6e1b738ef Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 11:17:29 +0000
+Subject: [PATCH] bionic: Exempt app_zygote by process name from
+ custom_rom_hide
+
+- App zygote processes share application UIDs during preload
+- Exempt processes with app_zygote in getprogname() from custom_rom_hide restrictions
+---
+ libc/bionic/custom_rom_hide.cpp | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/libc/bionic/custom_rom_hide.cpp b/libc/bionic/custom_rom_hide.cpp
+index 1cd8358..eb43f4b 100644
+--- a/libc/bionic/custom_rom_hide.cpp
++++ b/libc/bionic/custom_rom_hide.cpp
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include "custom_rom_hide.h"
++#include <stdlib.h>
+ #include <unistd.h>
+ #include <string.h>
+ 
+@@ -19,11 +20,17 @@ static inline bool is_target_artifact(const char* path) {
+ static inline bool is_untrusted_app() {
+     // Android application UIDs:
+     // Root/System/Daemon: < 10000
+-    // App Zygotes: 90000..98999
+     // Isolated processes: 99000..99999
+     // Untrusted user applications: 10000..19999 (plus multi-user 110000..119999, etc.)
+     uid_t app_id = getuid() % 100000;
+-    return app_id >= 10000 && app_id < 90000;
++    if (app_id < 10000 || app_id >= 90000) return false;
++
++    // App Zygotes share the application UID but should never be restricted
++    const char* progname = getprogname();
++    if (progname) {
++        if (strstr(progname, "app_zygote") || strstr(progname, "_zygote")) return false;
++    }
++    return true;
+ }
+ 
+ bool custom_rom_hide_is_app_process() {
+-- 
+2.43.0
+

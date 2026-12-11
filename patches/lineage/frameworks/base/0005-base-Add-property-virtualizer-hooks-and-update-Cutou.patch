@@ -1,0 +1,1056 @@
+From 570da2cfcd41703be4c8c389dff247ee5e8cecb3 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 13:40:56 +0000
+Subject: [PATCH 05/13] base: Add property virtualizer hooks and update
+ CutoutProgressSettings default offset
+
+---
+ core/java/android/app/ActivityThread.java     |  33 ++
+ core/jni/Android.bp                           |   2 +
+ core/jni/com_android_internal_os_Zygote.cpp   |  35 ++
+ core/jni/pif_config.cpp                       | 289 ++++++++++
+ core/jni/pif_config.hpp                       |  30 +
+ core/jni/property_virtualizer.cpp             | 542 ++++++++++++++++++
+ core/jni/property_virtualizer.hpp             |  16 +
+ .../CutoutProgressSettings.java               |   3 +-
+ 8 files changed, 949 insertions(+), 1 deletion(-)
+ create mode 100644 core/jni/pif_config.cpp
+ create mode 100644 core/jni/pif_config.hpp
+ create mode 100644 core/jni/property_virtualizer.cpp
+ create mode 100644 core/jni/property_virtualizer.hpp
+
+diff --git a/core/java/android/app/ActivityThread.java b/core/java/android/app/ActivityThread.java
+index 5ed3bad06..0eca2b605 100644
+--- a/core/java/android/app/ActivityThread.java
++++ b/core/java/android/app/ActivityThread.java
+@@ -8224,6 +8224,39 @@ public final class ActivityThread extends ClientTransactionHandler
+         final ContextImpl appContext = ContextImpl.createAppContext(this, data.info);
+         mConfigurationController.updateLocaleListFromAppContext(appContext);
+ 
++        if ("com.google.android.gms.unstable".equals(data.processName) || "com.android.vending".equals(data.processName)) {
++            try {
++                String[] strProps = {"FINGERPRINT", "MANUFACTURER", "BRAND", "MODEL", "PRODUCT", "DEVICE", "ID", "TYPE", "TAGS"};
++                String[] strValues = {
++                    "google/bluejay_beta/bluejay:CANARY/ZP11.261016.008/16754936:user/release-keys",
++                    "Google", "google", "Pixel 6a", "bluejay_beta", "bluejay", "ZP11.261016.008", "user", "release-keys"
++                };
++                for (int i = 0; i < strProps.length; i++) {
++                    java.lang.reflect.Field f = android.os.Build.class.getDeclaredField(strProps[i]);
++                    f.setAccessible(true);
++                    f.set(null, strValues[i]);
++                }
++                
++                String[] verProps = {"RELEASE", "INCREMENTAL", "SECURITY_PATCH"};
++                String[] verValues = {"CANARY", "16754936", "2026-11-05"};
++                for (int i = 0; i < verProps.length; i++) {
++                    java.lang.reflect.Field f = android.os.Build.VERSION.class.getDeclaredField(verProps[i]);
++                    f.setAccessible(true);
++                    f.set(null, verValues[i]);
++                }
++
++                try {
++                    java.lang.reflect.Field sdkInt = android.os.Build.VERSION.class.getDeclaredField("DEVICE_INITIAL_SDK_INT");
++                    sdkInt.setAccessible(true);
++                    sdkInt.set(null, 32);
++                } catch (NoSuchFieldException ignored) { }
++
++                android.util.Log.i("PIF", "Successfully spoofed Java Build properties for " + data.processName);
++            } catch (Exception e) {
++                android.util.Log.e("PIF", "Failed to spoof Java Build properties", e);
++            }
++        }
++
+ 
+         // Initialize the default http proxy in this process.
+         Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, "Setup proxies");
+diff --git a/core/jni/Android.bp b/core/jni/Android.bp
+index a00a8e4a9..06209f6a1 100644
+--- a/core/jni/Android.bp
++++ b/core/jni/Android.bp
+@@ -278,6 +278,8 @@ cc_defaults_for_libandroid_runtime {
+                 "com_android_internal_os_ZygoteInit.cpp",
+                 "com_android_internal_security_VerityUtils.cpp",
+                 "com_android_internal_util_ArrayUtils.cpp",
++                "property_virtualizer.cpp",
++                "pif_config.cpp",
+                 "hwbinder/EphemeralStorage.cpp",
+                 "fd_utils.cpp",
+                 "android_hardware_input_InputWindowHandle.cpp",
+diff --git a/core/jni/com_android_internal_os_Zygote.cpp b/core/jni/com_android_internal_os_Zygote.cpp
+index 15a7ee4a0..73fb667ea 100644
+--- a/core/jni/com_android_internal_os_Zygote.cpp
++++ b/core/jni/com_android_internal_os_Zygote.cpp
+@@ -86,6 +86,7 @@
+ #include "core_jni_helpers.h"
+ #include "fd_utils.h"
+ #include "filesystem_utils.h"
++#include "property_virtualizer.hpp"
+ #include "nativebridge/native_bridge.h"
+ 
+ #if defined(__BIONIC__)
+@@ -2195,6 +2196,40 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids,
+     // Unset the SIGCHLD handler, but keep ignoring SIGHUP (rationale in SetSignalHandlers).
+     UnsetChldSignalHandler();
+ 
++    if (!is_system_server && nice_name.has_value()) {
++        std::string process_name_str = nice_name.value();
++        
++        if (process_name_str == "com.google.android.gms.unstable") {
++            pif::Config config;
++            config.spoofBuild = true;
++            config.spoofProps = true;
++            config.deviceInitialSdkInt = "32";
++            config.securityPatch = "2026-11-05";
++            config.buildId = "ZP11.261016.008";
++            config.debug = true;
++            
++            config.propMap["FINGERPRINT"] = "google/bluejay_beta/bluejay:CANARY/ZP11.261016.008/16754936:user/release-keys";
++            config.propMap["MANUFACTURER"] = "Google";
++            config.propMap["BRAND"] = "google";
++            config.propMap["MODEL"] = "Pixel 6a";
++            config.propMap["DEVICE"] = "bluejay";
++            config.propMap["PRODUCT"] = "bluejay_beta";
++            config.propMap["ID"] = "ZP11.261016.008";
++            config.propMap["RELEASE"] = "CANARY";
++            config.propMap["INCREMENTAL"] = "16754936";
++            config.propMap["TYPE"] = "user";
++            config.propMap["TAGS"] = "release-keys";
++            config.propMap["SECURITY_PATCH"] = "2026-11-05";
++            
++            bool success = pif::property_virtualizer::install(config);
++            if (!success) {
++                ALOGE("Virtualization failed for %s", process_name_str.c_str());
++            } else {
++                ALOGI("Virtualization succeeded for %s", process_name_str.c_str());
++            }
++        }
++    }
++
+     if (is_system_server) {
+         env->CallStaticVoidMethod(gZygoteClass, gCallPostForkSystemServerHooks, runtime_flags);
+         if (env->ExceptionCheck()) {
+diff --git a/core/jni/pif_config.cpp b/core/jni/pif_config.cpp
+new file mode 100644
+index 000000000..0a5c820b4
+--- /dev/null
++++ b/core/jni/pif_config.cpp
+@@ -0,0 +1,289 @@
++#include "pif_config.hpp"
++
++#include <array>
++#include <cstdint>
++#include <unistd.h>
++#include <vector>
++
++namespace pif {
++    namespace {
++        ssize_t xread(int fd, void *buffer, size_t countToRead) {
++            ssize_t totalRead = 0;
++            char *currentBuf = static_cast<char *>(buffer);
++            size_t remainingBytes = countToRead;
++
++            while (remainingBytes > 0) {
++                const ssize_t ret = TEMP_FAILURE_RETRY(read(fd, currentBuf, remainingBytes));
++                if (ret < 0) {
++                    return -1;
++                }
++                if (ret == 0) {
++                    break;
++                }
++
++                currentBuf += ret;
++                totalRead += ret;
++                remainingBytes -= ret;
++            }
++
++            return totalRead;
++        }
++
++        ssize_t xwrite(int fd, const void *buffer, size_t countToWrite) {
++            ssize_t totalWritten = 0;
++            const char *currentBuf = static_cast<const char *>(buffer);
++            size_t remainingBytes = countToWrite;
++
++            while (remainingBytes > 0) {
++                const ssize_t ret = TEMP_FAILURE_RETRY(write(fd, currentBuf, remainingBytes));
++                if (ret < 0) {
++                    return -1;
++                }
++                if (ret == 0) {
++                    break;
++                }
++
++                currentBuf += ret;
++                totalWritten += ret;
++                remainingBytes -= ret;
++            }
++
++            return totalWritten;
++        }
++
++        bool readExact(int fd, void *buffer, size_t size) {
++            return xread(fd, buffer, size) == static_cast<ssize_t>(size);
++        }
++
++        bool writeExact(int fd, const void *buffer, size_t size) {
++            return xwrite(fd, buffer, size) == static_cast<ssize_t>(size);
++        }
++
++        std::string trim(std::string_view value) {
++            const auto start = value.find_first_not_of(" \t\r\n");
++            if (start == std::string_view::npos) {
++                return {};
++            }
++
++            const auto end = value.find_last_not_of(" \t\r\n");
++            return std::string(value.substr(start, end - start + 1));
++        }
++
++        bool parseBool(std::string_view value) {
++            return value == "1" || value == "true";
++        }
++
++        std::vector<std::string> splitFingerprint(std::string_view fingerprint) {
++            std::vector<std::string> parts;
++            std::string current;
++            current.reserve(fingerprint.size());
++
++            for (const char ch : fingerprint) {
++                if (ch == '/' || ch == ':') {
++                    parts.emplace_back(current);
++                    current.clear();
++                    continue;
++                }
++
++                current.push_back(ch);
++            }
++
++            parts.emplace_back(current);
++            return parts;
++        }
++
++        void expandFingerprint(Config &config, std::string_view fingerprint) {
++            const auto parts = splitFingerprint(fingerprint);
++            static constexpr std::array<std::string_view, 8> keys = {
++                "BRAND",
++                "PRODUCT",
++                "DEVICE",
++                "RELEASE",
++                "ID",
++                "INCREMENTAL",
++                "TYPE",
++                "TAGS",
++            };
++
++            for (size_t i = 0; i < keys.size(); ++i) {
++                config.propMap[std::string(keys[i])] = i < parts.size() ? parts[i] : "";
++            }
++        }
++
++        bool writeVector(int fd, const std::vector<uint8_t> &buffer) {
++            const uint32_t size = static_cast<uint32_t>(buffer.size());
++            if (!writeExact(fd, &size, sizeof(size))) {
++                return false;
++            }
++            return size == 0 || writeExact(fd, buffer.data(), size);
++        }
++
++        bool readVector(int fd, std::vector<uint8_t> &buffer) {
++            uint32_t size = 0;
++            if (!readExact(fd, &size, sizeof(size))) {
++                return false;
++            }
++
++            buffer.resize(size);
++            return size == 0 || readExact(fd, buffer.data(), size);
++        }
++
++        bool writeString(int fd, const std::string &value) {
++            const std::vector<uint8_t> bytes(value.begin(), value.end());
++            return writeVector(fd, bytes);
++        }
++
++        bool readString(int fd, std::string &value) {
++            std::vector<uint8_t> bytes;
++            if (!readVector(fd, bytes)) {
++                return false;
++            }
++
++            value.assign(bytes.begin(), bytes.end());
++            return true;
++        }
++    }
++
++    Config parseConfig(std::string_view content) {
++        Config config;
++        std::unordered_map<std::string, std::string> rawMap;
++
++        size_t lineStart = 0;
++        while (lineStart <= content.size()) {
++            const auto lineEnd = content.find('\n', lineStart);
++            const auto rawLine = content.substr(lineStart, lineEnd == std::string_view::npos
++                                                            ? content.size() - lineStart
++                                                            : lineEnd - lineStart);
++
++            auto line = rawLine;
++            if (const auto comment = line.find('#'); comment != std::string_view::npos) {
++                line = line.substr(0, comment);
++            }
++
++            const auto trimmed = trim(line);
++            if (!trimmed.empty()) {
++                const auto eq = trimmed.find('=');
++                if (eq != std::string::npos) {
++                    rawMap.emplace(trim(trimmed.substr(0, eq)), trim(trimmed.substr(eq + 1)));
++                }
++            }
++
++            if (lineEnd == std::string_view::npos) {
++                break;
++            }
++            lineStart = lineEnd + 1;
++        }
++
++        if (const auto it = rawMap.find("spoofVendingSdk"); it != rawMap.end()) {
++            config.spoofVendingSdk = parseBool(it->second);
++            rawMap.erase(it);
++        }
++        if (const auto it = rawMap.find("spoofVendingBuild"); it != rawMap.end()) {
++            config.spoofVendingBuild = parseBool(it->second);
++            rawMap.erase(it);
++        }
++        if (const auto it = rawMap.find("DEVICE_INITIAL_SDK_INT"); it != rawMap.end()) {
++            config.deviceInitialSdkInt = it->second;
++            rawMap.erase(it);
++        }
++        if (const auto it = rawMap.find("spoofBuild"); it != rawMap.end()) {
++            config.spoofBuild = parseBool(it->second);
++            rawMap.erase(it);
++        }
++        if (const auto it = rawMap.find("spoofProvider"); it != rawMap.end()) {
++            config.spoofProvider = parseBool(it->second);
++            rawMap.erase(it);
++        }
++        if (const auto it = rawMap.find("spoofProps"); it != rawMap.end()) {
++            config.spoofProps = parseBool(it->second);
++            rawMap.erase(it);
++        }
++        if (const auto it = rawMap.find("spoofSignature"); it != rawMap.end()) {
++            config.spoofSignature = parseBool(it->second);
++            rawMap.erase(it);
++        }
++        if (const auto it = rawMap.find("DEBUG"); it != rawMap.end()) {
++            config.debug = parseBool(it->second);
++            rawMap.erase(it);
++        }
++        if (const auto it = rawMap.find("FINGERPRINT"); it != rawMap.end()) {
++            expandFingerprint(config, it->second);
++        }
++        if (const auto it = rawMap.find("SECURITY_PATCH"); it != rawMap.end()) {
++            config.securityPatch = it->second;
++        }
++        if (const auto it = rawMap.find("ID"); it != rawMap.end()) {
++            config.buildId = it->second;
++        } else if (const auto it = config.propMap.find("ID"); it != config.propMap.end()) {
++            config.buildId = it->second;
++        }
++
++        config.propMap = std::move(rawMap);
++        if (const auto it = config.propMap.find("FINGERPRINT"); it != config.propMap.end()) {
++            expandFingerprint(config, it->second);
++        }
++        if (config.buildId.empty()) {
++            if (const auto it = config.propMap.find("ID"); it != config.propMap.end()) {
++                config.buildId = it->second;
++            }
++        }
++
++        return config;
++    }
++
++    bool writeConfig(int fd, const Config &config) {
++        bool ok = writeExact(fd, &config.spoofBuild, sizeof(config.spoofBuild));
++        ok = ok && writeExact(fd, &config.spoofProps, sizeof(config.spoofProps));
++        ok = ok && writeExact(fd, &config.spoofProvider, sizeof(config.spoofProvider));
++        ok = ok && writeExact(fd, &config.spoofSignature, sizeof(config.spoofSignature));
++        ok = ok && writeExact(fd, &config.debug, sizeof(config.debug));
++        ok = ok && writeString(fd, config.deviceInitialSdkInt);
++        ok = ok && writeString(fd, config.securityPatch);
++        ok = ok && writeString(fd, config.buildId);
++        ok = ok && writeExact(fd, &config.spoofVendingSdk, sizeof(config.spoofVendingSdk));
++        ok = ok && writeExact(fd, &config.spoofVendingBuild, sizeof(config.spoofVendingBuild));
++
++        const uint32_t propCount = static_cast<uint32_t>(config.propMap.size());
++        ok = ok && writeExact(fd, &propCount, sizeof(propCount));
++        for (const auto &[key, value] : config.propMap) {
++            ok = ok && writeString(fd, key);
++            ok = ok && writeString(fd, value);
++        }
++
++        return ok;
++    }
++
++    bool readConfig(int fd, Config &config) {
++        Config parsed;
++        bool ok = readExact(fd, &parsed.spoofBuild, sizeof(parsed.spoofBuild));
++        ok = ok && readExact(fd, &parsed.spoofProps, sizeof(parsed.spoofProps));
++        ok = ok && readExact(fd, &parsed.spoofProvider, sizeof(parsed.spoofProvider));
++        ok = ok && readExact(fd, &parsed.spoofSignature, sizeof(parsed.spoofSignature));
++        ok = ok && readExact(fd, &parsed.debug, sizeof(parsed.debug));
++        ok = ok && readString(fd, parsed.deviceInitialSdkInt);
++        ok = ok && readString(fd, parsed.securityPatch);
++        ok = ok && readString(fd, parsed.buildId);
++        ok = ok && readExact(fd, &parsed.spoofVendingSdk, sizeof(parsed.spoofVendingSdk));
++        ok = ok && readExact(fd, &parsed.spoofVendingBuild, sizeof(parsed.spoofVendingBuild));
++
++        uint32_t propCount = 0;
++        ok = ok && readExact(fd, &propCount, sizeof(propCount));
++        for (uint32_t i = 0; ok && i < propCount; ++i) {
++            std::string key;
++            std::string value;
++            ok = readString(fd, key);
++            ok = ok && readString(fd, value);
++            if (ok) {
++                parsed.propMap.emplace(std::move(key), std::move(value));
++            }
++        }
++
++        if (!ok) {
++            return false;
++        }
++
++        config = std::move(parsed);
++        return true;
++    }
++}
++
+diff --git a/core/jni/pif_config.hpp b/core/jni/pif_config.hpp
+new file mode 100644
+index 000000000..d810f5428
+--- /dev/null
++++ b/core/jni/pif_config.hpp
+@@ -0,0 +1,30 @@
++#pragma once
++
++#include <string>
++#include <string_view>
++#include <unordered_map>
++
++namespace pif {
++    struct Config {
++        std::unordered_map<std::string, std::string> propMap;
++        bool spoofBuild = true;
++        bool spoofProps = true;
++        bool spoofProvider = false;
++        bool spoofSignature = false;
++        bool debug = false;
++        std::string deviceInitialSdkInt = "32";
++        std::string securityPatch;
++        std::string buildId;
++        bool spoofVendingSdk = false;
++        bool spoofVendingBuild = false;
++
++        [[nodiscard]] bool needsDex() const {
++            return spoofProvider || spoofSignature;
++        }
++    };
++
++    [[nodiscard]] Config parseConfig(std::string_view content);
++    [[nodiscard]] bool writeConfig(int fd, const Config &config);
++    [[nodiscard]] bool readConfig(int fd, Config &config);
++}
++
+diff --git a/core/jni/property_virtualizer.cpp b/core/jni/property_virtualizer.cpp
+new file mode 100644
+index 000000000..0ecd46ac9
+--- /dev/null
++++ b/core/jni/property_virtualizer.cpp
+@@ -0,0 +1,542 @@
++#include "property_virtualizer.hpp"
++
++#include <android/log.h>
++#include <climits>
++#include <fcntl.h>
++#include <linux/futex.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <sys/syscall.h>
++#include <sys/sysmacros.h>
++#include <sys/system_properties.h>
++#include <unistd.h>
++
++#include <algorithm>
++#include <cerrno>
++#include <cinttypes>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <string>
++#include <string_view>
++#include <vector>
++
++namespace pif::property_virtualizer {
++namespace {
++
++constexpr std::string_view kPropertyDirectory = "/dev/__properties__/";
++constexpr uint32_t kPropertyAreaMagic = 0x504f5250;
++constexpr uint32_t kLongPropertyFlag = 1U << 16;
++
++struct PropertyAreaHeader {
++    uint32_t bytesUsed;
++    uint32_t serial;
++    uint32_t magic;
++    uint32_t version;
++    uint32_t reserved[28];
++};
++
++struct InlinePropertyInfo {
++    uint32_t serial;
++    char value[PROP_VALUE_MAX];
++};
++
++static_assert(sizeof(PropertyAreaHeader) == 128);
++static_assert(sizeof(InlinePropertyInfo) == 4 + PROP_VALUE_MAX);
++
++struct Mapping {
++    uintptr_t start = 0;
++    uintptr_t end = 0;
++    int prot = 0;
++    uint64_t offset = 0;
++    std::string path;
++    unsigned devMajor = 0;
++    unsigned devMinor = 0;
++    uint64_t inode = 0;
++    char permLetter = 's';
++    int fd = -1;
++    bool replaced = false;
++};
++
++struct Override {
++    Mapping *mapping = nullptr;
++    uintptr_t offset = 0;
++    std::string name;
++    std::string value;
++    bool wasLong = false;
++    uintptr_t longOffset = 0;
++    size_t longLen = 0;
++};
++
++struct State {
++    const Config &config;
++    std::vector<Mapping> mappings;
++    std::vector<Override> overrides;
++};
++
++#define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, "PIF", __VA_ARGS__)
++#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "PIF", __VA_ARGS__)
++
++struct MapsLine {
++    uintptr_t start = 0;
++    uintptr_t end = 0;
++    uint64_t offset = 0;
++    uint64_t inode = 0;
++    char permissions[5] = {};
++    unsigned devMajor = 0;
++    unsigned devMinor = 0;
++    std::string path;
++};
++
++bool parseMapsLine(const char *line, MapsLine &out) {
++    unsigned long start = 0;
++    unsigned long end = 0;
++    unsigned long long offset = 0;
++    unsigned long long inode = 0;
++    char permissions[5] = {};
++    char device[32] = {};
++    char path[256] = {};
++    if (sscanf(line, "%lx-%lx %4s %llx %31s %llu %255[^\n]", &start, &end, permissions, &offset,
++               device, &inode, path) != 7) {
++        return false;
++    }
++
++    std::string pathname(path);
++    const size_t first = pathname.find_first_not_of(' ');
++    if (first == std::string::npos) {
++        return false;
++    }
++    pathname.erase(0, first);
++
++    unsigned devMajor = 0;
++    unsigned devMinor = 0;
++    if (sscanf(device, "%x:%x", &devMajor, &devMinor) != 2) {
++        return false;
++    }
++
++    out.start = start;
++    out.end = end;
++    out.offset = offset;
++    out.inode = inode;
++    memcpy(out.permissions, permissions, sizeof(out.permissions));
++    out.devMajor = devMajor;
++    out.devMinor = devMinor;
++    out.path = std::move(pathname);
++    return true;
++}
++
++int protFromPermissions(const char *permissions) {
++    int prot = 0;
++    if (permissions[0] == 'r') prot |= PROT_READ;
++    if (permissions[1] == 'w') prot |= PROT_WRITE;
++    if (permissions[2] == 'x') prot |= PROT_EXEC;
++    return prot;
++}
++
++bool parseMappings(std::vector<Mapping> &mappings, const Config &config) {
++    FILE *maps = fopen("/proc/self/maps", "r");
++    if (maps == nullptr) {
++        LOGE("[PROP-VIRT] cannot open /proc/self/maps: %s", strerror(errno));
++        return false;
++    }
++
++    char line[512];
++    while (fgets(line, sizeof(line), maps) != nullptr) {
++        MapsLine entry = {};
++        if (!parseMapsLine(line, entry) || !entry.path.starts_with(kPropertyDirectory)) {
++            continue;
++        }
++
++        const int prot = protFromPermissions(entry.permissions);
++        if ((prot & PROT_READ) == 0 || entry.start >= entry.end || entry.offset != 0) {
++            continue;
++        }
++
++        auto *header = reinterpret_cast<const PropertyAreaHeader *>(entry.start);
++        const size_t length = entry.end - entry.start;
++        if (length < sizeof(*header) || header->magic != kPropertyAreaMagic ||
++            header->bytesUsed < sizeof(*header) || header->bytesUsed > length) {
++            continue;
++        }
++
++        mappings.push_back({
++                .start = entry.start,
++                .end = entry.end,
++                .prot = prot,
++                .offset = entry.offset,
++                .path = std::move(entry.path),
++                .devMajor = entry.devMajor,
++                .devMinor = entry.devMinor,
++                .inode = entry.inode,
++                .permLetter = entry.permissions[3],
++        });
++    }
++
++    fclose(maps);
++    if (mappings.empty()) {
++        LOGE("[PROP-VIRT] no valid property areas found");
++        return false;
++    }
++    if (config.debug) {
++        LOGD("[PROP-VIRT] parsed %zu property area mappings", mappings.size());
++    }
++    return true;
++}
++
++Mapping *mappingFor(State &state, const prop_info *info) {
++    const uintptr_t address = reinterpret_cast<uintptr_t>(info);
++    for (auto &mapping : state.mappings) {
++        if (address >= mapping.start && address + sizeof(InlinePropertyInfo) <= mapping.end) {
++            return &mapping;
++        }
++    }
++    return nullptr;
++}
++
++const char *mapValue(const Config &config, std::string_view key) {
++    const auto it = config.propMap.find(std::string(key));
++    if (it == config.propMap.end() || it->second.empty()) {
++        return nullptr;
++    }
++    return it->second.c_str();
++}
++
++const char *overrideFor(const Config &config, std::string_view name) {
++    if (name == "init.svc.adbd") return "stopped";
++    if (name == "sys.usb.state") return "mtp";
++    if (name == "ro.build.fingerprint") {
++        return mapValue(config, "FINGERPRINT");
++    }
++    if (name == "ro.build.id") {
++        if (!config.buildId.empty()) return config.buildId.c_str();
++        return mapValue(config, "ID");
++    }
++    if (name == "ro.product.device") {
++        return mapValue(config, "DEVICE");
++    }
++    if (name == "ro.product.name") {
++        return mapValue(config, "PRODUCT");
++    }
++    if (name == "ro.product.brand") {
++        return mapValue(config, "BRAND");
++    }
++    if (name == "ro.product.model") {
++        return mapValue(config, "MODEL");
++    }
++    if (name == "ro.build.version.security_patch") {
++        return config.securityPatch.empty() ? nullptr : config.securityPatch.c_str();
++    }
++    if (name == "ro.board.first_api_level") return "32";
++    if (name == "ro.product.first_api_level") {
++        return config.deviceInitialSdkInt.empty() ? nullptr : config.deviceInitialSdkInt.c_str();
++    }
++    return nullptr;
++}
++
++void enumerateProperty(void *cookie, const char *name, const char *value, uint32_t serial) {
++    auto *state = static_cast<State *>(cookie);
++    if (name == nullptr) {
++        return;
++    }
++
++    const char *replacement = overrideFor(state->config, name);
++    if (replacement == nullptr) {
++        return;
++    }
++    if (strlen(replacement) >= PROP_VALUE_MAX) {
++        LOGE("[PROP-VIRT] %s override exceeds PROP_VALUE_MAX; skipping", name);
++        return;
++    }
++
++    const prop_info *info = __system_property_find(name);
++    if (info == nullptr) {
++        LOGE("[PROP-VIRT] %s not found; skipping", name);
++        return;
++    }
++    Mapping *mapping = mappingFor(*state, info);
++    if (mapping == nullptr) {
++        LOGE("[PROP-VIRT] %s has no validated owning area; skipping", name);
++        return;
++    }
++
++    Override entry{.mapping = mapping,
++                   .offset = reinterpret_cast<uintptr_t>(info) - mapping->start,
++                   .name = name,
++                   .value = replacement};
++    if ((serial & kLongPropertyFlag) != 0) {
++        LOGE("[PROP-VIRT] %s is long-encoded; demoting to inline", name);
++        const uintptr_t infoAddr = reinterpret_cast<uintptr_t>(info);
++        const uintptr_t valueAddr = reinterpret_cast<uintptr_t>(value);
++        if (valueAddr >= infoAddr + sizeof(InlinePropertyInfo)) {
++            entry.wasLong = true;
++            entry.longOffset = valueAddr - infoAddr;
++            entry.longLen = strlen(value);
++        }
++    }
++    state->overrides.push_back(std::move(entry));
++}
++
++void enumerateCallback(const prop_info *info, void *cookie) {
++    if (info == nullptr) {
++        return;
++    }
++    __system_property_read_callback(info, enumerateProperty, cookie);
++}
++
++// bionic opens property areas lazily on first access (ContextNode::CheckAccessAndOpen),
++// so a warm-up pass forces every accessible area open BEFORE parseMappings snapshots
++// /proc/self/maps. Without this, areas first opened during the real enumeration were
++// missing from state.mappings and every property from them failed validation.
++void warmupCallback(const prop_info *, void *) {}
++
++bool preflightOpen(Mapping &mapping) {
++    mapping.fd = open(mapping.path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
++    if (mapping.fd < 0) {
++        LOGE("[PROP-VIRT] cannot open %s: %s", mapping.path.c_str(), strerror(errno));
++        return false;
++    }
++
++    struct stat st = {};
++    if (fstat(mapping.fd, &st) != 0) {
++        LOGE("[PROP-VIRT] cannot stat %s: %s", mapping.path.c_str(), strerror(errno));
++        return false;
++    }
++    if (major(st.st_dev) != mapping.devMajor || minor(st.st_dev) != mapping.devMinor ||
++        static_cast<uint64_t>(st.st_ino) != mapping.inode) {
++        LOGE("[PROP-VIRT] %s identity mismatch dev=%u:%u ino=%" PRIu64 " (mapped %u:%u ino=%" PRIu64 ")",
++             mapping.path.c_str(), major(st.st_dev), minor(st.st_dev),
++             static_cast<uint64_t>(st.st_ino), mapping.devMajor, mapping.devMinor, mapping.inode);
++        return false;
++    }
++
++    PropertyAreaHeader header = {};
++    const size_t length = mapping.end - mapping.start;
++    const ssize_t read = pread(mapping.fd, &header, sizeof(header), 0);
++    if (read != static_cast<ssize_t>(sizeof(header)) || header.magic != kPropertyAreaMagic ||
++        header.bytesUsed < sizeof(header) || header.bytesUsed > length) {
++        LOGE("[PROP-VIRT] %s failed area header revalidation", mapping.path.c_str());
++        return false;
++    }
++    return true;
++}
++
++bool remapPrivate(Mapping &mapping) {
++    const size_t length = mapping.end - mapping.start;
++    mapping.replaced = true;
++    void *remapped = mmap(reinterpret_cast<void *>(mapping.start), length,
++                          PROT_READ | PROT_WRITE, MAP_FIXED | MAP_PRIVATE, mapping.fd, 0);
++    if (remapped == MAP_FAILED) {
++        LOGE("[PROP-VIRT] private remap failed for %s: %s", mapping.path.c_str(), strerror(errno));
++        return false;
++    }
++    return true;
++}
++
++bool applyOverride(const Mapping &mapping, const Override &override) {
++    const size_t length = mapping.end - mapping.start;
++    if (override.offset + sizeof(InlinePropertyInfo) > length) {
++        return false;
++    }
++
++    auto *info = reinterpret_cast<InlinePropertyInfo *>(mapping.start + override.offset);
++
++    if (override.wasLong) {
++        const size_t residueStart = override.offset + override.longOffset;
++        if (residueStart < override.offset || override.longLen >= length ||
++            residueStart + override.longLen + 1 > length) {
++            return false;
++        }
++        memset(reinterpret_cast<void *>(mapping.start + residueStart), 0,
++               override.longLen + 1);
++    }
++
++    const uint32_t len = static_cast<uint32_t>(override.value.size());
++    const uint32_t oldSerial = __atomic_load_n(&info->serial, __ATOMIC_RELAXED);
++    const uint32_t serialDirty = oldSerial | 1U;
++    __atomic_store_n(&info->serial, serialDirty, __ATOMIC_RELAXED);
++    memset(info->value, 0, sizeof(info->value));
++    memcpy(info->value, override.value.c_str(), len + 1);
++
++    __atomic_thread_fence(__ATOMIC_RELEASE);
++
++    constexpr uint32_t kCounterMask = 0x00ffffffU & ~kLongPropertyFlag;
++    const uint32_t lenFlags = (len << 24) & 0xff000000U;
++    const uint32_t visible = lenFlags | ((serialDirty + 1U) & kCounterMask);
++    __atomic_store_n(&info->serial, visible, __ATOMIC_RELAXED);
++    syscall(SYS_futex, &info->serial, FUTEX_WAKE, INT_MAX, nullptr, nullptr, 0);
++
++    __atomic_thread_fence(__ATOMIC_RELEASE);
++    const uint32_t hidden = lenFlags | ((serialDirty & ~1U) & kCounterMask);
++    __atomic_store_n(&info->serial, hidden, __ATOMIC_RELAXED);
++    return true;
++}
++
++bool verifyMappingsIdentity(const std::vector<Mapping *> &affected) {
++    FILE *maps = fopen("/proc/self/maps", "r");
++    if (maps == nullptr) {
++        LOGE("[PROP-VIRT] cannot reopen /proc/self/maps: %s", strerror(errno));
++        return false;
++    }
++
++    std::vector<Mapping *> pending = affected;
++    bool ok = true;
++    char line[512];
++    while (!pending.empty() && fgets(line, sizeof(line), maps) != nullptr) {
++        MapsLine entry = {};
++        if (!parseMapsLine(line, entry)) {
++            continue;
++        }
++        auto it = std::find_if(pending.begin(), pending.end(),
++                               [&](const Mapping *m) { return m->start == entry.start; });
++        if (it == pending.end()) {
++            continue;
++        }
++        const Mapping &mapping = **it;
++        pending.erase(it);
++
++        const char access[4] = {
++                (mapping.prot & PROT_READ) != 0 ? 'r' : '-',
++                (mapping.prot & PROT_WRITE) != 0 ? 'w' : '-',
++                (mapping.prot & PROT_EXEC) != 0 ? 'x' : '-',
++                '\0',
++        };
++
++        const bool match = entry.end == mapping.end && entry.offset == 0 &&
++                           entry.devMajor == mapping.devMajor && entry.devMinor == mapping.devMinor &&
++                           entry.inode == mapping.inode && entry.path == mapping.path &&
++                           entry.permissions[3] == 'p' &&
++                           strncmp(entry.permissions, access, 3) == 0;
++        if (!match) {
++            LOGE("[PROP-VIRT] identity check failed for %s: got %s dev=%u:%u ino=%" PRIu64
++                 " path=%s (expected dev=%02x:%02x ino=%" PRIu64 ")",
++                 mapping.path.c_str(), entry.permissions, entry.devMajor, entry.devMinor,
++                 entry.inode, entry.path.c_str(), mapping.devMajor, mapping.devMinor,
++                 mapping.inode);
++            ok = false;
++        }
++    }
++    fclose(maps);
++
++    for (const Mapping *mapping : pending) {
++        LOGE("[PROP-VIRT] VMA at start=%p for %s vanished from /proc/self/maps",
++             reinterpret_cast<void *>(mapping->start), mapping->path.c_str());
++        ok = false;
++    }
++    return ok;
++}
++
++void cleanup(std::vector<Mapping> &mappings) {
++    for (auto &mapping : mappings) {
++        if (mapping.fd >= 0) {
++            close(mapping.fd);
++            mapping.fd = -1;
++        }
++    }
++}
++
++void rollback(std::vector<Mapping> &mappings, const Config &config) {
++    for (auto &mapping : mappings) {
++        if (!mapping.replaced || mapping.fd < 0) continue;
++        const int flags = MAP_FIXED | (mapping.permLetter == 's' ? MAP_SHARED : MAP_PRIVATE);
++        void *restored = mmap(reinterpret_cast<void *>(mapping.start), mapping.end - mapping.start,
++                              mapping.prot, flags, mapping.fd, 0);
++        if (config.debug) LOGD("[PROP-VIRT] rollback %s %s", mapping.path.c_str(),
++                                restored == MAP_FAILED ? "failed" : "ok");
++        if (restored != MAP_FAILED) {
++            mapping.replaced = false;
++        }
++    }
++}
++
++} // namespace
++
++bool install(const Config &config) {
++    State state{.config = config};
++    __system_property_foreach(warmupCallback, nullptr);
++    if (!parseMappings(state.mappings, config)) {
++        return false;
++    }
++    if (__system_property_foreach(enumerateCallback, &state) != 0) {
++        LOGE("[PROP-VIRT] property enumeration failed");
++        return false;
++    }
++    if (state.overrides.empty()) {
++        LOGE("[PROP-VIRT] no configured property rules matched");
++        return false;
++    }
++
++    std::vector<Mapping *> affected;
++    for (const auto &override : state.overrides) {
++        Mapping *mapping = override.mapping;
++        if (mapping == nullptr) {
++            cleanup(state.mappings);
++            return false;
++        }
++        if (std::find(affected.begin(), affected.end(), mapping) == affected.end()) {
++            affected.push_back(mapping);
++        }
++    }
++
++    for (Mapping *mapping : affected) {
++        if (!preflightOpen(*mapping)) {
++            cleanup(state.mappings);
++            return false;
++        }
++    }
++
++    for (Mapping *mapping : affected) {
++        if (!remapPrivate(*mapping)) {
++            rollback(state.mappings, config);
++            cleanup(state.mappings);
++            return false;
++        }
++    }
++
++    for (const auto &override : state.overrides) {
++        if (override.mapping == nullptr || !applyOverride(*override.mapping, override)) {
++            LOGE("[PROP-VIRT] cannot patch %s", override.name.c_str());
++            rollback(state.mappings, config);
++            cleanup(state.mappings);
++            return false;
++        }
++    }
++
++    for (Mapping *mapping : affected) {
++        if (mprotect(reinterpret_cast<void *>(mapping->start), mapping->end - mapping->start,
++                     mapping->prot) != 0) {
++            LOGE("[PROP-VIRT] cannot restore protections on %s: %s", mapping->path.c_str(),
++                 strerror(errno));
++            rollback(state.mappings, config);
++            cleanup(state.mappings);
++            return false;
++        }
++    }
++
++    for (const auto &override : state.overrides) {
++        char value[PROP_VALUE_MAX] = {};
++        const prop_info *info = __system_property_find(override.name.c_str());
++        const int valueLength = __system_property_get(override.name.c_str(), value);
++        auto *expected = reinterpret_cast<const InlinePropertyInfo *>(override.mapping->start +
++                                                                      override.offset);
++        if (reinterpret_cast<const prop_info *>(expected) != info || valueLength < 0 ||
++            override.value != value || expected->value != override.value) {
++            LOGE("[PROP-VIRT] verification failed for %s expected=%p resolved=%p expected=%s actual=%s length=%d",
++                 override.name.c_str(), expected, info, expected->value, value, valueLength);
++            rollback(state.mappings, config);
++            cleanup(state.mappings);
++            return false;
++        }
++    }
++    if (!verifyMappingsIdentity(affected)) {
++        rollback(state.mappings, config);
++        cleanup(state.mappings);
++        return false;
++    }
++
++    cleanup(state.mappings);
++    if (config.debug) LOGD("[PROP-VIRT] installed %zu overrides across %zu areas", state.overrides.size(), affected.size());
++    return true;
++}
++
++} // namespace pif::property_virtualizer
++
+diff --git a/core/jni/property_virtualizer.hpp b/core/jni/property_virtualizer.hpp
+new file mode 100644
+index 000000000..88b476309
+--- /dev/null
++++ b/core/jni/property_virtualizer.hpp
+@@ -0,0 +1,16 @@
++#pragma once
++
++#include "pif_config.hpp"
++
++namespace pif::property_virtualizer {
++
++// Patches configured property overrides directly into this process's property
++// area mappings: each affected area is re-mapped MAP_FIXED as a private mapping
++// of its genuine /dev/__properties__ file, so the VMA keeps its original
++// pathname, device and inode while only the patched pages become private
++// (process-local, minimal dirty-page footprint). Returns false and restores
++// every mapping on any validation or verification failure.
++[[nodiscard]] bool install(const Config &config);
++
++}
++
+diff --git a/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java b/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
+index 980682370..3904e4d61 100644
+--- a/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
++++ b/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
+@@ -155,6 +155,7 @@ public final class CutoutProgressSettings {
+     private static final boolean DEF_PATH_MODE = false;
+     private static final float DEF_RING_SCALE = 1.0f;
+     private static final float DEF_RING_OFFSET = 0.0f;
++    private static final float DEF_RING_OFFSET_Y = 2.0f;
+     private static final boolean DEF_BG_RING_ENABLED = true;
+     private static final int DEF_BG_RING_COLOR = 0xFF808080;
+     private static final int DEF_BG_RING_OPACITY = 30;
+@@ -309,7 +310,7 @@ public final class CutoutProgressSettings {
+     }
+ 
+     public float getRingOffsetYDp() {
+-        return getInt(KEY_RING_OFFSET_Y_DP10, (int)(DEF_RING_OFFSET * 10)) / 10f;
++        return getInt(KEY_RING_OFFSET_Y_DP10, (int)(DEF_RING_OFFSET_Y * 10)) / 10f;
+     }
+ 
+     public boolean isBgRingEnabled() {
+-- 
+2.43.0
+

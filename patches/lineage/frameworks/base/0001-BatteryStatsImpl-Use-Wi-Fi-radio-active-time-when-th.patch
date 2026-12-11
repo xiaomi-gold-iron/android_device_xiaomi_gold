@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 8e24220e41a1cccfdbbebda2989bda3263ab8e47 Mon Sep 17 00:00:00 2001
 From: Betterr <51264180+Star-caorui@users.noreply.github.com>
 Date: Tue, 3 Nov 2026 16:44:23 +0800
-Subject: [PATCH] BatteryStatsImpl: Use Wi-Fi radio active time when the
+Subject: [PATCH 01/13] BatteryStatsImpl: Use Wi-Fi radio active time when the
  controller has no stats
 
 Without enhanced power reporting (no link layer stats from the driver),
@@ -27,7 +27,7 @@ Change-Id: If4dabd297a1c7bf7409cec53792c7dc224195dd2
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/services/core/java/com/android/server/power/stats/BatteryStatsImpl.java b/services/core/java/com/android/server/power/stats/BatteryStatsImpl.java
-index 73e4d7c3..af91dcbb 100644
+index 73e4d7c39..af91dcbb1 100644
 --- a/services/core/java/com/android/server/power/stats/BatteryStatsImpl.java
 +++ b/services/core/java/com/android/server/power/stats/BatteryStatsImpl.java
 @@ -373,7 +373,7 @@ public class BatteryStatsImpl extends BatteryStats {
@@ -40,5 +40,5 @@ index 73e4d7c3..af91dcbb 100644
                      }
                  }
 -- 
-2.54.0 (Apple Git-157)
+2.43.0
 

@@ -1,0 +1,45 @@
+From afacf3e73da2afa025064c6f72f9c2240fa08096 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 15:42:26 +0000
+Subject: [PATCH 3/6] Personalizations: Set 800 default ring gap and remove
+ Triluminous Pro Display
+
+---
+ res/values/custom_arrays.xml         | 2 --
+ res/xml/cutout_progress_settings.xml | 2 +-
+ 2 files changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/res/values/custom_arrays.xml b/res/values/custom_arrays.xml
+index 3c31f8a..6cbcc46 100644
+--- a/res/values/custom_arrays.xml
++++ b/res/values/custom_arrays.xml
+@@ -2228,13 +2228,11 @@
+     
+     <string-array name="display_engine_mode_entries">
+         <item>@string/display_engine_default</item>
+-        <item>@string/triluminous_display_mode_title</item>
+         <item>@string/vivid_engine_mode_title</item>
+     </string-array>
+ 
+     <string-array name="display_engine_mode_values" translatable="false">
+         <item>0</item>
+-        <item>3</item>
+         <item>2</item>
+     </string-array>
+ 
+diff --git a/res/xml/cutout_progress_settings.xml b/res/xml/cutout_progress_settings.xml
+index 823df29..02b4a7e 100644
+--- a/res/xml/cutout_progress_settings.xml
++++ b/res/xml/cutout_progress_settings.xml
+@@ -83,7 +83,7 @@
+         settings:min="800"
+         settings:interval="10"
+         settings:units=" (×0.001)"
+-        android:defaultValue="1160"
++        android:defaultValue="800"
+         android:dependency="cutout_progress_enabled" />
+ 
+     <PreferenceCategory
+-- 
+2.43.0
+

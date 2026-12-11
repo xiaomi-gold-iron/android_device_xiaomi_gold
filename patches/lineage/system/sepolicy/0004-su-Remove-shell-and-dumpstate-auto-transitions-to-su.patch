@@ -1,0 +1,28 @@
+From 36b8239879ac6c03fcdd2f70530d70f66aefe147 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 13:24:35 +0000
+Subject: [PATCH] su: Remove shell and dumpstate auto transitions to su
+
+- Eliminates DirtySepolicy detection for AOSP su transition in user builds
+---
+ private/su.te | 4 ----
+ 1 file changed, 4 deletions(-)
+
+diff --git a/private/su.te b/private/su.te
+index 4d453f7..30f37ad 100644
+--- a/private/su.te
++++ b/private/su.te
+@@ -4,10 +4,6 @@ userdebug_or_eng(`
+   # Exempt userdebug-only coredomains from Treble labeling tests (b/493040969)
+   typeattribute su treble_labeling_violators;
+ 
+-  domain_auto_trans(shell, su_exec, su)
+-  # Allow dumpstate to call su on userdebug / eng builds to collect
+-  # additional information.
+-  domain_auto_trans(dumpstate, su_exec, su)
+ 
+   # Make sure that dumpstate runs the same from the "su" domain as
+   # from the "init" domain.
+-- 
+2.43.0
+

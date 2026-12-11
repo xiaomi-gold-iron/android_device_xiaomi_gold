@@ -1,0 +1,26 @@
+From 7b938d2a601842a672d812eac635374f31720f6b Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 16:07:18 +0000
+Subject: [PATCH 08/13] LyricsCard: Fix timestampPattern regex raw string
+ escape
+
+---
+ .../statusbar/quickactions/media/ui/compose/LyricsCard.kt       | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/ui/compose/LyricsCard.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/ui/compose/LyricsCard.kt
+index 14e1380ad..9df2eaf1c 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/ui/compose/LyricsCard.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/ui/compose/LyricsCard.kt
+@@ -159,7 +159,7 @@ fun LyricsCard(
+ 
+ private fun parseLrc(lrcText: String): List<LyricLine> {
+     val lines = mutableListOf<LyricLine>()
+-    val timestampPattern = Regex("\\[(\d+):(\d+)(?:[.:](\d+))?\\]")
++    val timestampPattern = Regex("""\[(\d+):(\d+)(?:[.:](\d+))?\]""")
+     lrcText.lines().forEach { lineStr ->
+         val trimmed = lineStr.trim()
+         if (trimmed.startsWith("[ti:") || trimmed.startsWith("[ar:") ||
+-- 
+2.43.0
+

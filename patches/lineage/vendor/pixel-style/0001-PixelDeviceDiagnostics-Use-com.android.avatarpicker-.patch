@@ -1,0 +1,23 @@
+From 6d293944e59884081c033b4ad7def7c846735b5f Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 15:29:19 +0000
+Subject: [PATCH] PixelDeviceDiagnostics: Use com.android.avatarpicker for
+ avatar picker package
+
+---
+ rro_overlays/PixelDeviceDiagnostics/res/values/strings.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/rro_overlays/PixelDeviceDiagnostics/res/values/strings.xml b/rro_overlays/PixelDeviceDiagnostics/res/values/strings.xml
+index 4f3adfa..acf21bf 100644
+--- a/rro_overlays/PixelDeviceDiagnostics/res/values/strings.xml
++++ b/rro_overlays/PixelDeviceDiagnostics/res/values/strings.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="config_avatar_picker_package">com.google.android.avatarpicker</string>
++    <string name="config_avatar_picker_package">com.android.avatarpicker</string>
+ </resources>
+-- 
+2.43.0
+

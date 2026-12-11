@@ -1,8 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 794f521b705ea65c4971151a1b7159e15d33dbd1 Mon Sep 17 00:00:00 2001
 From: Betterr <51264180+Star-caorui@users.noreply.github.com>
 Date: Tue, 3 Nov 2026 17:18:21 +0800
-Subject: [PATCH] power/stats: Use mobile radio active time when the modem
- reports no RX/TX
+Subject: [PATCH 02/13] power/stats: Use mobile radio active time when the
+ modem reports no RX/TX
 
 MobileRadioPowerStatsProcessor charges data transfers only through the
 RX and TX times in ModemActivityInfo. Some modems leave them at zero:
@@ -32,7 +32,7 @@ Change-Id: Ie7bdc39782af5ed0697e9df631055349421f4972
  4 files changed, 67 insertions(+), 3 deletions(-)
 
 diff --git a/services/core/java/com/android/server/power/stats/BatteryStatsImpl.java b/services/core/java/com/android/server/power/stats/BatteryStatsImpl.java
-index 73e4d7c3..3f6f3e88 100644
+index af91dcbb1..f911ff169 100644
 --- a/services/core/java/com/android/server/power/stats/BatteryStatsImpl.java
 +++ b/services/core/java/com/android/server/power/stats/BatteryStatsImpl.java
 @@ -2028,6 +2028,12 @@ public class BatteryStatsImpl extends BatteryStats {
@@ -49,7 +49,7 @@ index 73e4d7c3..3f6f3e88 100644
          public WakelockPowerStatsCollector.WakelockDurationRetriever
                  getWakelockDurationRetriever() {
 diff --git a/services/core/java/com/android/server/power/stats/MobileRadioPowerStatsCollector.java b/services/core/java/com/android/server/power/stats/MobileRadioPowerStatsCollector.java
-index 0eb7401d..42385a42 100644
+index 0eb7401d5..42385a425 100644
 --- a/services/core/java/com/android/server/power/stats/MobileRadioPowerStatsCollector.java
 +++ b/services/core/java/com/android/server/power/stats/MobileRadioPowerStatsCollector.java
 @@ -86,6 +86,11 @@ public class MobileRadioPowerStatsCollector extends PowerStatsCollector {
@@ -102,7 +102,7 @@ index 0eb7401d..42385a42 100644
          stateStats.clear();
  
 diff --git a/services/core/java/com/android/server/power/stats/format/MobileRadioPowerStatsLayout.java b/services/core/java/com/android/server/power/stats/format/MobileRadioPowerStatsLayout.java
-index da6fc411..e8c7f215 100644
+index da6fc4115..e8c7f2156 100644
 --- a/services/core/java/com/android/server/power/stats/format/MobileRadioPowerStatsLayout.java
 +++ b/services/core/java/com/android/server/power/stats/format/MobileRadioPowerStatsLayout.java
 @@ -36,6 +36,7 @@ public class MobileRadioPowerStatsLayout extends PowerStatsLayout {
@@ -164,7 +164,7 @@ index da6fc411..e8c7f215 100644
          stats[mDeviceCallPowerPosition] = (long) (power * MILLI_TO_NANO_MULTIPLIER);
      }
 diff --git a/services/core/java/com/android/server/power/stats/processor/MobileRadioPowerStatsProcessor.java b/services/core/java/com/android/server/power/stats/processor/MobileRadioPowerStatsProcessor.java
-index 58835053..14d61426 100644
+index 588350532..14d614263 100644
 --- a/services/core/java/com/android/server/power/stats/processor/MobileRadioPowerStatsProcessor.java
 +++ b/services/core/java/com/android/server/power/stats/processor/MobileRadioPowerStatsProcessor.java
 @@ -44,6 +44,7 @@ class MobileRadioPowerStatsProcessor extends PowerStatsProcessor {
@@ -266,5 +266,5 @@ index 58835053..14d61426 100644
              if (power != 0) {
                  mStatsLayout.setUidPowerEstimate(mTmpUidStatsArray, power);
 -- 
-2.54.0 (Apple Git-157)
+2.43.0
 

@@ -1,0 +1,26 @@
+From 0b3bd9de4291942a59cb6a533ab8c40313936105 Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 03:32:49 +0000
+Subject: [PATCH] updatepackage: Include device scripts in fastboot zip
+
+---
+ build/tasks/updatepackage.mk | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/build/tasks/updatepackage.mk b/build/tasks/updatepackage.mk
+index f9f19be..f500131 100644
+--- a/build/tasks/updatepackage.mk
++++ b/build/tasks/updatepackage.mk
+@@ -21,6 +21,9 @@ RISING_TARGET_UPDATEPACKAGE := $(PRODUCT_OUT)/RisingOS-$(RISING_BUILD_VERSION)-f
+ 
+ .PHONY: updatepackage dinner
+ updatepackage: $(DEFAULT_GOAL) $(INTERNAL_UPDATE_PACKAGE_TARGET)
++	$(if $(wildcard $(TARGET_DEVICE_DIR)/scripts/*),\
++		@echo "Adding fastboot scripts from $(TARGET_DEVICE_DIR)/scripts to fastboot package..."; \
++		(cd $(TARGET_DEVICE_DIR)/scripts && zip -q -j -u $(abspath $(INTERNAL_UPDATE_PACKAGE_TARGET)) *))
+ 	$(hide) ln -f $(INTERNAL_UPDATE_PACKAGE_TARGET) $(RISING_TARGET_UPDATEPACKAGE)
+ 	@echo ""
+ 	@echo "                                                                " >&2
+-- 
+2.43.0
+

@@ -1,0 +1,225 @@
+From 61e5a240acb1dc566c1592579baebc89a7a208b9 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 08:48:36 +0000
+Subject: [PATCH 10/13] SystemUI: Fix Dynamic Island stopwatch sync, pill
+ height, and secondary seed theme
+
+- Stopwatch sync: Detect running state reliably across Notification flags (FLAG_ONGOING_EVENT,
+  FLAG_FOREGROUND_SERVICE, EXTRA_SHOW_CHRONOMETER) and action titles (Pause vs Resume).
+  Eliminate arbitrary 2000ms keying in RealtimeTimerText so ticks smoothly advance every second.
+- Pill layout: Reduce minimum height from 32dp to 26dp and vertical padding from 7dp to 2dp
+  to ensure the capsule stays comfortably within the 34dp status bar boundary and does not
+  encroach on content below. Constrain split camera max width to 200dp to avoid crowding status icons.
+- Theme controller: Respect _secondary_seed_enabled and refresh custom theme settings on
+  updateThemeOverlays calls so secondary accent colors apply properly.
+---
+ .../viewmodel/StopwatchPopupChipViewModel.kt  | 33 ++++++++++++++++---
+ .../quickactions/ui/compose/CosIsland.kt      |  6 ++--
+ .../ui/compose/RealtimeTimerText.kt           |  7 ++--
+ .../ui/compose/StatusBarDynamicIslandChip.kt  | 20 +++++------
+ .../theme/ThemeOverlayController.java         |  5 ++-
+ 5 files changed, 49 insertions(+), 22 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/stopwatch/ui/viewmodel/StopwatchPopupChipViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/stopwatch/ui/viewmodel/StopwatchPopupChipViewModel.kt
+index 9e8b8a8c9..6d4737afc 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/stopwatch/ui/viewmodel/StopwatchPopupChipViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/stopwatch/ui/viewmodel/StopwatchPopupChipViewModel.kt
+@@ -175,8 +175,9 @@ private fun NotificationEntry.toStopwatchModel(
+         )
+ 
+     val rawBase = chronometer.baseElapsedRealtimeMs
++    val running = isRunning(notification)
+     val cachedBase = stopwatchBaseCache[sbn.key]
+-    val stabilizedBase = if (cachedBase != null && kotlin.math.abs(rawBase - cachedBase) < 2500L) {
++    val stabilizedBase = if (cachedBase != null && kotlin.math.abs(rawBase - cachedBase) < 1500L) {
+         cachedBase
+     } else {
+         stopwatchBaseCache[sbn.key] = rawBase
+@@ -188,10 +189,10 @@ private fun NotificationEntry.toStopwatchModel(
+         title = context.getString(R.string.dynamic_island_stopwatch_title),
+         subtitle = appLabel.takeUnless { it.isBlank() },
+         baseElapsedRealtimeMs = stabilizedBase,
+-        isRunning = isRunning(notification),
++        isRunning = running,
+         elapsedTimeText =
+             chronometer.elapsedText.takeUnless {
+-                isRunning(notification) || chronometer.elapsedText.isBlank()
++                running || chronometer.elapsedText.isBlank()
+             },
+         onOpen =
+             sbn.notification.contentIntent?.toActivityLaunchAction(
+@@ -378,5 +379,29 @@ private fun Notification.toStopwatchActions(context: Context): List<PopupActionM
+ }
+ 
+ private fun isRunning(notification: Notification): Boolean {
+-    return notification.flags and Notification.FLAG_ONGOING_EVENT != 0
++    val actions = notification.actions.orEmpty()
++    val hasResumeAction = actions.any { action ->
++        val title = action.title?.toString() ?: ""
++        title.contains("resume", ignoreCase = true) ||
++        title.contains("start", ignoreCase = true) ||
++        title.contains("play", ignoreCase = true)
++    }
++    if (hasResumeAction) {
++        return false
++    }
++
++    val hasPauseAction = actions.any { action ->
++        val title = action.title?.toString() ?: ""
++        title.contains("pause", ignoreCase = true)
++    }
++    if (hasPauseAction) {
++        return true
++    }
++
++    if (notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)) {
++        return true
++    }
++
++    val ongoingMask = Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE
++    return (notification.flags and ongoingMask) != 0
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/CosIsland.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/CosIsland.kt
+index 8c5a6fad4..2188ac7f0 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/CosIsland.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/CosIsland.kt
+@@ -67,10 +67,10 @@ import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.launch
+ 
+ internal object CosIsland {
+-    val MinHeight = 30.dp
++    val MinHeight = 26.dp
+     val MaxWidth = 202.dp
+     val MinWidth = 100.dp
+-    val Padding = 5.dp
++    val Padding = 3.dp
+     val IconSize = 20.dp
+     val TextSize = 12.sp
+     val TextColor = Color(0xE6FFFFFF)
+@@ -102,7 +102,7 @@ internal object CosIsland {
+     /** Island height around a camera [hole], scaled by the user's height [scale] but never
+      *  shorter than the hole itself, and taller for a call when [tall]. */
+     fun height(hole: Dp, scale: Float = 1f, tall: Boolean = false): Dp =
+-        maxOf(hole, maxOf(MinHeight, hole + 4.dp) * scale) +
++        maxOf(hole, maxOf(MinHeight, hole + 2.dp) * scale) +
+             if (tall) CallExtraHeight else 0.dp
+ 
+     internal suspend fun press(scale: Animatable<Float, *>, down: Boolean) {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/RealtimeTimerText.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/RealtimeTimerText.kt
+index 08ec20539..7d8b0d7b3 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/RealtimeTimerText.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/RealtimeTimerText.kt
+@@ -26,18 +26,17 @@ import kotlinx.coroutines.delay
+ 
+ @Composable
+ fun rememberElapsedDurationText(baseElapsedRealtimeMs: Long): String {
+-    val timerKey = baseElapsedRealtimeMs / 2000L
+-    var now by remember(timerKey) {
++    var now by remember(baseElapsedRealtimeMs) {
+         mutableLongStateOf(android.os.SystemClock.elapsedRealtime())
+     }
+ 
+-    LaunchedEffect(timerKey) {
++    LaunchedEffect(baseElapsedRealtimeMs) {
+         while (true) {
+             val current = android.os.SystemClock.elapsedRealtime()
+             now = current
+             val elapsed = (current - baseElapsedRealtimeMs).coerceAtLeast(0L)
+             val timeToNextSec = 1000L - (elapsed % 1000L)
+-            delay(if (timeToNextSec <= 0L) 1000L else timeToNextSec)
++            delay(timeToNextSec.coerceIn(16L, 1000L))
+         }
+     }
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/StatusBarDynamicIslandChip.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/StatusBarDynamicIslandChip.kt
+index 37b9b891b..65e1f8934 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/StatusBarDynamicIslandChip.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/StatusBarDynamicIslandChip.kt
+@@ -224,7 +224,7 @@ fun StatusBarDynamicIslandChip(
+                             // The tint is inside the capsule, not a box over its rounded ends.
+                             .background(cosArtTint, RoundedCornerShape(50))
+                     } else {
+-                        Modifier.defaultMinSize(minHeight = 32.dp * heightScale)
++                        Modifier.defaultMinSize(minHeight = 26.dp * heightScale)
+                             .widthIn(
+                                 min = if (isStartAnchored) startGap else (compactWidth ?: 0.dp),
+                                 max =
+@@ -251,8 +251,8 @@ fun StatusBarDynamicIslandChip(
+                         Modifier.padding(
+                                 start = if (isStartAnchored) startGap else 10.dp * widthScale,
+                                 end = if (isStartAnchored) 8.dp * widthScale else 12.dp * widthScale,
+-                                top = 7.dp * heightScale,
+-                                bottom = 7.dp * heightScale,
++                                top = 2.dp * heightScale,
++                                bottom = 2.dp * heightScale,
+                             )
+                             .graphicsLayer { alpha = collapseState.contentAlpha }
+                     }
+@@ -519,7 +519,7 @@ private fun UtilityStatusIslandChip(
+                     scaleX = collapseState.scale
+                     if (isStartAnchored) transformOrigin = TransformOrigin(0f, 0.5f)
+                 }
+-                .defaultMinSize(minHeight = 32.dp * heightScale)
++                .defaultMinSize(minHeight = 26.dp * heightScale)
+                 .then(
+                     when {
+                         isStartAnchored -> Modifier
+@@ -574,7 +574,7 @@ private fun UtilityStatusIslandChip(
+                     textAlign = TextAlign.Start,
+                     modifier =
+                         Modifier.widthIn(min = 36.dp * widthScale, max = rightSegmentWidth)
+-                            .padding(vertical = 7.dp * heightScale),
++                            .padding(vertical = 2.dp * heightScale),
+                 )
+             }
+             if (pageCount > 1) Spacer(modifier = Modifier.width(4.dp * widthScale))
+@@ -594,8 +594,8 @@ private fun UtilityStatusIslandChip(
+                         Modifier.width(rightSegmentWidth + dotsWidth)
+                             .padding(
+                                 start = 6.dp * widthScale,
+-                                top = 7.dp * heightScale,
+-                                bottom = 7.dp * heightScale,
++                                top = 2.dp * heightScale,
++                                bottom = 2.dp * heightScale,
+                                 end = 6.dp * widthScale,
+                             ),
+                     horizontalArrangement = Arrangement.End,
+@@ -801,9 +801,9 @@ private val CompactRecordingIslandWidth = 88.dp
+ private val CompactAlarmIslandWidth = 92.dp
+ private val CompactUtilityIslandWidth = 74.dp
+ private val CompactUtilityConnectedIslandChromeWidth = 42.dp
+-private val CompactUtilityConnectedIslandMinWidth = 132.dp
+-private val CompactUtilityConnectedIslandMaxWidth = 188.dp
+-private val CompactUtilityCameraSplitMaxWidth = 232.dp
++private val CompactUtilityConnectedIslandMinWidth = 110.dp
++private val CompactUtilityConnectedIslandMaxWidth = 170.dp
++private val CompactUtilityCameraSplitMaxWidth = 200.dp
+ private val DynamicIslandEmbeddedGapFallbackWidth = 38.dp
+ private val DynamicIslandEmbeddedGapMinWidth = 34.dp
+ private val DynamicIslandEmbeddedGapMaxWidth = 88.dp
+diff --git a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
+index e42845f01..5bfc3b0a9 100644
+--- a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
++++ b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
+@@ -764,7 +764,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+                 mChromaNeutral1 = object.optDouble("_chroma_neutral1", 0.0);
+                 mChromaNeutral2 = object.optDouble("_chroma_neutral2", 0.0);
+                 String secondarySeedHex = object.optString("_secondary_seed_color", "");
+-                if (!secondarySeedHex.isEmpty()) {
++                boolean isSecondarySeedEnabled = object.optBoolean("_secondary_seed_enabled",
++                        !secondarySeedHex.isEmpty());
++                if (isSecondarySeedEnabled && !secondarySeedHex.isEmpty()) {
+                     try {
+                         String colorStr = secondarySeedHex.startsWith("#")
+                                 ? secondarySeedHex : "#" + secondarySeedHex;
+@@ -1070,6 +1072,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+ 
+     @SuppressWarnings("StringCaseLocaleUsage") // Package name is not localized
+     private void updateThemeOverlays(boolean forceUpdate) {
++        fetchCustomThemeSettings();
+         final int currentUser = mUserTracker.getUserId();
+         final String overlayPackageJson = mSecureSettings.getStringForUser(
+                 Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
+-- 
+2.43.0
+

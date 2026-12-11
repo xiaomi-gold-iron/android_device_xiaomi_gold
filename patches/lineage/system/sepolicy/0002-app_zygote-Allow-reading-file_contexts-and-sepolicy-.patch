@@ -1,0 +1,26 @@
+From 7f5de0689064a4504842e69157ccbaa6ade8379c Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 04:27:32 +0000
+Subject: [PATCH] app_zygote: Allow reading file_contexts and sepolicy for
+ carrier
+
+---
+ private/app_zygote.te | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/private/app_zygote.te b/private/app_zygote.te
+index 97f7ddb..30738ae 100644
+--- a/private/app_zygote.te
++++ b/private/app_zygote.te
+@@ -40,6 +40,8 @@ dontaudit app_zygote mnt_expand_file:dir getattr;
+ 
+ # Get seapp_contexts
+ allow app_zygote seapp_contexts_file:file r_file_perms;
++allow app_zygote file_contexts_file:file r_file_perms;
++allow app_zygote sepolicy_file:file r_file_perms;
+ # Check validity of SELinux context before use.
+ selinux_check_context(app_zygote)
+ # Check SELinux permissions.
+-- 
+2.43.0
+

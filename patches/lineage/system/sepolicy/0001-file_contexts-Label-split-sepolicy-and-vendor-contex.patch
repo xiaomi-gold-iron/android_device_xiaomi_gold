@@ -1,0 +1,42 @@
+From 92941775350354a86160015c9537ae76b1992888 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:28 +0000
+Subject: [PATCH] file_contexts: Label split sepolicy and vendor contexts as
+ non-app accessible
+
+---
+ private/file_contexts | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/private/file_contexts b/private/file_contexts
+index 3d28b0f..739d56f 100644
+--- a/private/file_contexts
++++ b/private/file_contexts
+@@ -467,6 +467,8 @@
+ /(vendor|system/vendor)/lib(64)?/hw            u:object_r:vendor_hal_file:s0
+ 
+ /(vendor|system/vendor)/etc/selinux/vendor_service_contexts u:object_r:vendor_service_contexts_file:s0
++/(vendor|system/vendor)/etc/selinux/vendor_file_contexts u:object_r:file_contexts_file:s0
++/(vendor|system/vendor)/etc/selinux/vendor_sepolicy\.cil.* u:object_r:sepolicy_file:s0
+ 
+ #############################
+ # OEM and ODM files
+@@ -533,6 +535,7 @@
+ /(product|system/product)/etc/selinux/product_service_contexts   u:object_r:service_contexts_file:s0
+ /(product|system/product)/etc/selinux/product_mac_permissions\.xml u:object_r:mac_perms_file:s0
+ /(product|system/product)/etc/selinux/product_tee_service_contexts  u:object_r:tee_service_contexts_file:s0
++/(product|system/product)/etc/selinux/product_sepolicy\.cil.* u:object_r:sepolicy_file:s0
+ 
+ /(product|system/product)/lib(64)?(/.*)?                         u:object_r:system_lib_file:s0
+ 
+@@ -555,6 +558,7 @@
+ /(system_ext|system/system_ext)/etc/selinux/system_ext_service_contexts     u:object_r:service_contexts_file:s0
+ /(system_ext|system/system_ext)/etc/selinux/system_ext_mac_permissions\.xml u:object_r:mac_perms_file:s0
+ /(system_ext|system/system_ext)/etc/selinux/userdebug_plat_sepolicy\.cil    u:object_r:sepolicy_file:s0
++/(system_ext|system/system_ext)/etc/selinux/system_ext_sepolicy\.cil.* u:object_r:sepolicy_file:s0
+ 
+ /(system_ext|system/system_ext)/bin/aidl_lazy_test_server    u:object_r:aidl_lazy_test_server_exec:s0
+ /(system_ext|system/system_ext)/bin/aidl_lazy_cb_test_server u:object_r:aidl_lazy_test_server_exec:s0
+-- 
+2.43.0
+

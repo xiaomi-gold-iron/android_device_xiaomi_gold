@@ -1,0 +1,26 @@
+From 4221af4dea1407a84938b1bf4c91334c16e8966e Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 15:42:26 +0000
+Subject: [PATCH 07/13] SystemUI: Set 800 as default ring gap in
+ CutoutProgressSettings
+
+---
+ .../android/systemui/cutoutprogress/CutoutProgressSettings.java | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java b/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
+index 3904e4d61..bc0a9a3c0 100644
+--- a/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
++++ b/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
+@@ -144,7 +144,7 @@ public final class CutoutProgressSettings {
+     private static final int DEF_ERROR_COLOR = 0xFFF44336;
+     private static final int DEF_FINISH_FLASH_COLOR = Color.WHITE;
+     private static final float DEF_STROKE_DP = 2.0f;
+-    private static final float DEF_RING_GAP = 1.155f;
++    private static final float DEF_RING_GAP = 0.8f;
+     private static final int DEF_OPACITY = 90;
+     private static final boolean DEF_CLOCKWISE = true;
+     private static final int DEF_FINISH_STYLE = 0;
+-- 
+2.43.0
+

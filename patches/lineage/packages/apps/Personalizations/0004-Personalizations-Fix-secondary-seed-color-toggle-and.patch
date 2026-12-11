@@ -1,0 +1,69 @@
+From f16bd1c91547720e6c8dadd591b4c74ccee71b20 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 08:47:30 +0000
+Subject: [PATCH 4/6] Personalizations: Fix secondary seed color toggle and
+ state persistence
+
+When toggling use_secondary_seed switch, applySecondarySeedEnabled was only
+called on false (disabled), leaving the enabled state unpersisted in JSON.
+Explicitly store _secondary_seed_enabled boolean flag in settings JSON
+and ensure the secondary seed color is preserved and applied accurately.
+---
+ .../fragments/ColorsSettingsFragment.kt         | 17 ++++++++---------
+ 1 file changed, 8 insertions(+), 9 deletions(-)
+
+diff --git a/src/com/rising/settings/fragments/ColorsSettingsFragment.kt b/src/com/rising/settings/fragments/ColorsSettingsFragment.kt
+index 6383b47..f65f8f7 100644
+--- a/src/com/rising/settings/fragments/ColorsSettingsFragment.kt
++++ b/src/com/rising/settings/fragments/ColorsSettingsFragment.kt
+@@ -165,8 +165,10 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
+             toneShiftLight?.value = json.optDouble("_tone_shift_light", 0.0).toInt()
+             toneShiftDark?.value  = json.optDouble("_tone_shift_dark",  0.0).toInt()
+ 
+-            val hasSecondarySeed = json.has("_secondary_seed_color")
+-                    && json.optString("_secondary_seed_color", "").isNotEmpty()
++            val hasSecondarySeed = json.optBoolean(
++                "_secondary_seed_enabled",
++                json.has("_secondary_seed_color") && json.optString("_secondary_seed_color", "").isNotEmpty()
++            )
+             useSecondarySeed.isChecked = hasSecondarySeed
+         } catch (e: Exception) {
+             e.printStackTrace()
+@@ -183,10 +185,7 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
+             }
+             KEY_USE_SECONDARY_SEED -> {
+                 val enabled = newValue as Boolean
+-                if (!enabled) {
+-                    // Clear secondary seed from JSON when the switch is turned off.
+-                    applySecondarySeedEnabled(false)
+-                }
++                applySecondarySeedEnabled(enabled)
+                 updateSecondarySeedDependency(enabled)
+                 return true
+             }
+@@ -433,6 +432,7 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
+             val argb = color.toArgb()
+             val hexColor = String.format("%06X", 0xFFFFFF and argb)
+             json.put("_secondary_seed_color", hexColor)
++            json.put("_secondary_seed_enabled", true)
+             applySettings(json)
+         } catch (e: Exception) {
+             e.printStackTrace()
+@@ -442,12 +442,11 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
+     private fun applySecondarySeedEnabled(enabled: Boolean) {
+         try {
+             val json = getCurrentSettings()
++            json.put("_secondary_seed_enabled", enabled)
+             if (enabled) {
+-                if (!json.has("_secondary_seed_color")) {
++                if (!json.has("_secondary_seed_color") || json.optString("_secondary_seed_color", "").isEmpty()) {
+                     json.put("_secondary_seed_color", "FF5500")
+                 }
+-            } else {
+-                json.remove("_secondary_seed_color")
+             }
+             applySettings(json)
+         } catch (e: Exception) {
+-- 
+2.43.0
+

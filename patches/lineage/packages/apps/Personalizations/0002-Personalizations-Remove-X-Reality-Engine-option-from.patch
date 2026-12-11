@@ -1,0 +1,32 @@
+From 555671ae92f1f343f093cd9737495f4d311d2fae Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 15:29:19 +0000
+Subject: [PATCH 2/6] Personalizations: Remove X-Reality Engine option from
+ display engine
+
+---
+ res/values/custom_arrays.xml | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/res/values/custom_arrays.xml b/res/values/custom_arrays.xml
+index 7f66670..3c31f8a 100644
+--- a/res/values/custom_arrays.xml
++++ b/res/values/custom_arrays.xml
+@@ -2230,14 +2230,12 @@
+         <item>@string/display_engine_default</item>
+         <item>@string/triluminous_display_mode_title</item>
+         <item>@string/vivid_engine_mode_title</item>
+-        <item>@string/x_reality_engine_mode_title</item>
+     </string-array>
+ 
+     <string-array name="display_engine_mode_values" translatable="false">
+         <item>0</item>
+         <item>3</item>
+         <item>2</item>
+-        <item>1</item>
+     </string-array>
+ 
+     <string-array name="dynamic_bar_chip_style_entries">
+-- 
+2.43.0
+

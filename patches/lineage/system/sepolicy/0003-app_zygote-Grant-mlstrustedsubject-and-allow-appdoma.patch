@@ -1,0 +1,35 @@
+From ac4114738bc05eab995fcbf048ae2f2c15dd9b01 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 11:17:29 +0000
+Subject: [PATCH] app_zygote: Grant mlstrustedsubject and allow appdomain
+ signull
+
+- Grant app_zygote mlstrustedsubject to permit cross-MLS category transitions
+- Allow appdomain to query app_zygote liveness with sigkill/signull without denials
+---
+ private/app_zygote.te | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/private/app_zygote.te b/private/app_zygote.te
+index 30738ae..5682e2f 100644
+--- a/private/app_zygote.te
++++ b/private/app_zygote.te
+@@ -1,4 +1,5 @@
+ typeattribute app_zygote coredomain;
++typeattribute app_zygote mlstrustedsubject;
+ 
+ ######
+ ###### Policy below is different from regular zygote-spawned apps
+@@ -17,6 +18,9 @@ allow app_zygote self:global_capability_class_set setpcap;
+ allow app_zygote self:process setcurrent;
+ allow app_zygote isolated_app:process dyntransition;
+ 
++# Allow client applications to probe and monitor their app_zygote without AVC denials
++allow appdomain app_zygote:process { signull };
++
+ # For JIT
+ allow app_zygote self:process execmem;
+ 
+-- 
+2.43.0
+

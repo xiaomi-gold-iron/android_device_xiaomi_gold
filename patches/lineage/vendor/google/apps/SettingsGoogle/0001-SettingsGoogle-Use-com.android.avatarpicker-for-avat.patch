@@ -1,0 +1,26 @@
+From 67c4e5fbf5b0abc772b11d97563ba77f9dcdeafe Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 15:29:19 +0000
+Subject: [PATCH] SettingsGoogle: Use com.android.avatarpicker for avatar
+ picker package
+
+---
+ res/values/config.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/res/values/config.xml b/res/values/config.xml
+index f83947f..bf71d07 100644
+--- a/res/values/config.xml
++++ b/res/values/config.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <!-- User avatar dialog result broadcast explicit package -->
+-    <string name="config_avatar_picker_package" translatable="false">com.google.android.avatarpicker</string>
++    <string name="config_avatar_picker_package" translatable="false">com.android.avatarpicker</string>
+ 
+     <!-- Package name and fully-qualified class name for the wallpaper picker activity. -->
+     <string name="config_wallpaper_picker_package" translatable="false">com.google.android.apps.wallpaper</string>
+-- 
+2.43.0
+

@@ -1,0 +1,96 @@
+From 9fb4250e0ebffec16b06227f06796ccac7237c5d Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 06:32:53 +0000
+Subject: [PATCH 09/13] DisplayModeDirector: Prioritize low zone anti-flicker
+ refresh rate votes
+
+---
+ .../server/display/mode/DisplayModeDirector.java | 16 +++++++---------
+ .../com/android/server/display/mode/Vote.java    | 16 +++++++---------
+ 2 files changed, 14 insertions(+), 18 deletions(-)
+
+diff --git a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
+index a1ee5f69a..096c294eb 100644
+--- a/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
++++ b/services/core/java/com/android/server/display/mode/DisplayModeDirector.java
+@@ -2217,12 +2217,8 @@ public class DisplayModeDirector {
+             if (mRefreshRateChangeable != changeable || mPeakRefreshRate != peakRefreshRate) {
+                 mRefreshRateChangeable = changeable;
+                 mPeakRefreshRate = peakRefreshRate;
+-                if (changeable) {
+-                    synchronized (mLock) {
+-                        updateFlickerRefreshRateVotes();
+-                    }
+-                } else {
+-                    updateSensorStatus();
++                updateSensorStatus();
++                synchronized (mLock) {
+                     updateFlickerRefreshRateVotes();
+                 }
+             }
+@@ -2551,7 +2547,7 @@ public class DisplayModeDirector {
+ 
+         @GuardedBy("mLock")
+         private void updateFlickerRefreshRateVotes() {
+-            if (!mRefreshRateChangeable || mLowPowerModeEnabled) {
++            if ((!mRefreshRateChangeable && !hasValidLowZone()) || mLowPowerModeEnabled) {
+                 // Revoke previous vote from BrightnessObserver
+                 mVotesStorage.updateGlobalVote(Vote.PRIORITY_FLICKER_REFRESH_RATE, null);
+                 mVotesStorage.updateGlobalVote(Vote.PRIORITY_FLICKER_REFRESH_RATE_SWITCH, null);
+@@ -2566,7 +2562,9 @@ public class DisplayModeDirector {
+                 return;
+             }
+ 
+-            int refreshRateInLowZone = Math.min(mPeakRefreshRate, mRefreshRateInLowZone);
++            int refreshRateInLowZone = mRefreshRateInLowZone > 0
++                    ? mRefreshRateInLowZone
++                    : mPeakRefreshRate;
+             boolean insideLowZone = hasValidLowZone() && isInsideLowZone(mBrightness, mAmbientLux);
+             if (insideLowZone) {
+                 if (hasLowLightVrrConfig()) {
+@@ -2663,7 +2661,7 @@ public class DisplayModeDirector {
+ 
+             boolean registerForThermals = false;
+             if (shouldRegisterLightSensor() && isDeviceActive() && !mLowPowerModeEnabled
+-                    && mRefreshRateChangeable) {
++                    && (mRefreshRateChangeable || hasValidLowZone())) {
+                 registerLightSensor();
+                 registerForThermals = mLowZoneRefreshRateForThermals != null
+                         || mHighZoneRefreshRateForThermals != null;
+diff --git a/services/core/java/com/android/server/display/mode/Vote.java b/services/core/java/com/android/server/display/mode/Vote.java
+index f170eedc4..4bf48ef1c 100644
+--- a/services/core/java/com/android/server/display/mode/Vote.java
++++ b/services/core/java/com/android/server/display/mode/Vote.java
+@@ -37,10 +37,8 @@ interface Vote {
+     // frame rate for a device.
+     int PRIORITY_DEFAULT_RENDER_FRAME_RATE = 0;
+ 
+-    // PRIORITY_FLICKER_REFRESH_RATE votes for a single refresh rate like [60,60], [90,90] or
+-    // null. It is used to set a preferred refresh rate value in case the higher priority votes
+-    // result is a range.
+-    static final int PRIORITY_FLICKER_REFRESH_RATE = 1;
++    // PRIORITY_FLICKER_REFRESH_RATE_SWITCH votes for disabling refresh rate switching.
++    int PRIORITY_FLICKER_REFRESH_RATE_SWITCH = 1;
+ 
+     // High-brightness-mode may need a specific range of refresh-rates to function properly.
+     int PRIORITY_HIGH_BRIGHTNESS_MODE = 2;
+@@ -141,11 +139,11 @@ interface Vote {
+     // Settings.Global.LOW_POWER_MODE is on.
+     int PRIORITY_LOW_POWER_MODE_RENDER_RATE = 20;
+ 
+-    // PRIORITY_FLICKER_REFRESH_RATE_SWITCH votes for disabling refresh rate switching. If the
+-    // higher priority voters' result is a range, it will fix the rate to a single choice.
+-    // It's used to avoid refresh rate switches in certain conditions which may result in the
+-    // user seeing the display flickering when the switches occur.
+-    int PRIORITY_FLICKER_REFRESH_RATE_SWITCH = 21;
++    // PRIORITY_FLICKER_REFRESH_RATE votes for a single refresh rate like [120,120] to
++    // eliminate visible panel PWM flicker in low luminance zones.
++    // Prioritized over user setting peak (10) so anti-flicker protection takes precedence
++    // over 60Hz/90Hz modes when brightness is in the flicker-susceptible zone.
++    static final int PRIORITY_FLICKER_REFRESH_RATE = 21;
+ 
+     // Force display to [0, 60HZ] if skin temperature is at or above CRITICAL.
+     int PRIORITY_SKIN_TEMPERATURE = 22;
+-- 
+2.43.0
+

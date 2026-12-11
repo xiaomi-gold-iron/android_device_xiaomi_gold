@@ -1,0 +1,35 @@
+From 5c1e08d0b1b54c59ad6d44c539fb439d8a530d07 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 15:35:24 +0000
+Subject: [PATCH 13/13] DynamicIsland: Default vertical offset to 15 (1.5dp)
+
+---
+ .../popups/shared/DynamicIslandFeatureSettings.kt             | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/popups/shared/DynamicIslandFeatureSettings.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/popups/shared/DynamicIslandFeatureSettings.kt
+index 955cc734b..334382277 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/popups/shared/DynamicIslandFeatureSettings.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/popups/shared/DynamicIslandFeatureSettings.kt
+@@ -49,6 +49,7 @@ object DynamicIslandFeatureSettings {
+     const val LANDSCAPE_TOP = "status_bar_dynamic_island_landscape_top"
+     const val COLOROS_STYLE = "status_bar_dynamic_island_coloros_style"
+     private const val OFFSET_DP10_LIMIT = 200
++    const val DEFAULT_OFFSET_Y_DP10 = 15
+ 
+     const val SCALE_MIN = 0.7f
+     const val SCALE_MAX = 1.4f
+@@ -100,8 +101,9 @@ object DynamicIslandFeatureSettings {
+ 
+     /** Island offset in px; stored as 0.1dp units (same convention as cutout progress offsets). */
+     fun ContentResolver.readDynamicIslandOffsetPx(key: String, density: Float): Float {
++        val defaultVal = if (key == OFFSET_Y_DP10) DEFAULT_OFFSET_Y_DP10 else 0
+         val dp10 =
+-            Settings.System.getIntForUser(this, key, 0, UserHandle.USER_CURRENT)
++            Settings.System.getIntForUser(this, key, defaultVal, UserHandle.USER_CURRENT)
+                 .coerceIn(-OFFSET_DP10_LIMIT, OFFSET_DP10_LIMIT)
+         return dp10 / 10f * density
+     }
+-- 
+2.43.0
+

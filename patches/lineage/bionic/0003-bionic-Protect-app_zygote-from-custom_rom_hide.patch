@@ -1,0 +1,33 @@
+From 3f59358a101da00f8af1e67826ffe951ded04164 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 04:27:32 +0000
+Subject: [PATCH] bionic: Protect app_zygote from custom_rom_hide
+
+---
+ libc/bionic/custom_rom_hide.cpp | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/libc/bionic/custom_rom_hide.cpp b/libc/bionic/custom_rom_hide.cpp
+index 13ff95c..1cd8358 100644
+--- a/libc/bionic/custom_rom_hide.cpp
++++ b/libc/bionic/custom_rom_hide.cpp
+@@ -17,9 +17,13 @@ static inline bool is_target_artifact(const char* path) {
+ }
+ 
+ static inline bool is_untrusted_app() {
+-    // Android application UIDs start at FIRST_APPLICATION_UID = 10000.
+-    // Root (0), system (1000), radio, media, etc. are < 10000.
+-    return getuid() >= 10000;
++    // Android application UIDs:
++    // Root/System/Daemon: < 10000
++    // App Zygotes: 90000..98999
++    // Isolated processes: 99000..99999
++    // Untrusted user applications: 10000..19999 (plus multi-user 110000..119999, etc.)
++    uid_t app_id = getuid() % 100000;
++    return app_id >= 10000 && app_id < 90000;
+ }
+ 
+ bool custom_rom_hide_is_app_process() {
+-- 
+2.43.0
+

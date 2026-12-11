@@ -1,0 +1,227 @@
+From 55f83de761bb9161eb7b6f93e6c32d734331f13f Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 15:29:19 +0000
+Subject: [PATCH 06/13] base: Fix Settings user photo crash and Dynamic Island
+ stopwatch & lyrics sync
+
+---
+ .../users/EditUserPhotoController.java        | 13 ++++-
+ .../interactor/MediaControlChipInteractor.kt  |  1 +
+ .../media/ui/compose/LyricsCard.kt            | 49 +++++++++++++------
+ .../viewmodel/StopwatchPopupChipViewModel.kt  | 22 ++++++++-
+ .../ui/compose/RealtimeTimerText.kt           | 12 +++--
+ 5 files changed, 74 insertions(+), 23 deletions(-)
+
+diff --git a/packages/SettingsLib/src/com/android/settingslib/users/EditUserPhotoController.java b/packages/SettingsLib/src/com/android/settingslib/users/EditUserPhotoController.java
+index eb2505bf3..210e22b48 100644
+--- a/packages/SettingsLib/src/com/android/settingslib/users/EditUserPhotoController.java
++++ b/packages/SettingsLib/src/com/android/settingslib/users/EditUserPhotoController.java
+@@ -137,7 +137,18 @@ public class EditUserPhotoController {
+         final String className = mActivity.getString(R.string.config_avatar_picker_class);
+         intent.setClassName(packageName, className);
+         intent.putExtra(EXTRA_FILE_AUTHORITY, mFileAuthority);
+-        mActivityStarter.startActivityForResult(intent, REQUEST_CODE_PICK_AVATAR);
++        try {
++            mActivityStarter.startActivityForResult(intent, REQUEST_CODE_PICK_AVATAR);
++        } catch (Exception e) {
++            Log.e(TAG, "Cannot open avatar picker: " + packageName + "/" + className, e);
++            try {
++                Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
++                fallback.setType("image/*");
++                mActivityStarter.startActivityForResult(fallback, REQUEST_CODE_PICK_AVATAR);
++            } catch (Exception e2) {
++                Log.e(TAG, "Cannot open fallback image picker", e2);
++            }
++        }
+     }
+ 
+     private void onDefaultIconSelected(int tintColor) {
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/domain/interactor/MediaControlChipInteractor.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/domain/interactor/MediaControlChipInteractor.kt
+index 071a2c59a..9beef0730 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/domain/interactor/MediaControlChipInteractor.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/domain/interactor/MediaControlChipInteractor.kt
+@@ -447,6 +447,7 @@ private fun MediaDataModel.toMediaControlState(
+                 positionMs = positionMs,
+                 canBeScrubbed = canBeScrubbed,
+                 isPlaying = state is MediaSessionState.Playing || state is MediaSessionState.Buffering,
++                positionUpdatedAtMs = android.os.SystemClock.elapsedRealtime(),
+             ),
+         token = token,
+     )
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/ui/compose/LyricsCard.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/ui/compose/LyricsCard.kt
+index d17f7ec10..14e1380ad 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/ui/compose/LyricsCard.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/media/ui/compose/LyricsCard.kt
+@@ -72,7 +72,9 @@ fun LyricsCard(
+         if (lyricLines.isNotEmpty()) {
+             // The position only comes in once a second, and was read some time before it gets
+             // here, so it runs on from when it was read.
+-            var positionMs by remember { mutableLongStateOf(model.positionMs) }
++            var positionMs by remember(model.songName, model.artistName) {
++                mutableLongStateOf(model.positionMs)
++            }
+             LaunchedEffect(model.positionMs, model.positionUpdatedAtMs, model.isPlaying) {
+                 val readPositionMs = model.positionMs
+                 if (!model.isPlaying) {
+@@ -82,8 +84,9 @@ fun LyricsCard(
+                 val readAtMs =
+                     model.positionUpdatedAtMs.takeIf { it > 0L } ?: SystemClock.elapsedRealtime()
+                 while (true) {
+-                    positionMs = readPositionMs + (SystemClock.elapsedRealtime() - readAtMs)
+-                    delay(100L)
++                    val now = SystemClock.elapsedRealtime()
++                    positionMs = readPositionMs + (now - readAtMs)
++                    delay(50L)
+                 }
+             }
+             val activeIndex by remember(lyricLines, positionMs) {
+@@ -104,7 +107,7 @@ fun LyricsCard(
+ 
+             LaunchedEffect(activeIndex) {
+                 if (activeIndex >= 0 && activeIndex < lyricLines.size) {
+-                    lazyListState.animateScrollToItem(activeIndex)
++                    lazyListState.animateScrollToItem(activeIndex, scrollOffset = -120)
+                 }
+             }
+ 
+@@ -156,18 +159,32 @@ fun LyricsCard(
+ 
+ private fun parseLrc(lrcText: String): List<LyricLine> {
+     val lines = mutableListOf<LyricLine>()
+-    val pattern = Regex("\\[(\\d+):(\\d+)(?:[.:](\\d+))?\\](.*)")
+-    lrcText.split("\n").forEach { lineStr ->
+-        val match = pattern.matchEntire(lineStr.trim())
+-        if (match != null) {
+-            val min = match.groupValues[1].toLong()
+-            val sec = match.groupValues[2].toLong()
+-            val frac = match.groupValues[3].takeIf { it.isNotEmpty() }?.toLong() ?: 0L
+-            val fracMs = if (match.groupValues[3].length == 3) frac else frac * 10L
+-            val timestampMs = (min * 60 + sec) * 1000L + fracMs
+-            val text = match.groupValues[4].trim()
+-            if (text.isNotEmpty() || lines.isNotEmpty()) { // Skip initial empty lines
+-                lines.add(LyricLine(timestampMs, text))
++    val timestampPattern = Regex("\\[(\d+):(\d+)(?:[.:](\d+))?\\]")
++    lrcText.lines().forEach { lineStr ->
++        val trimmed = lineStr.trim()
++        if (trimmed.startsWith("[ti:") || trimmed.startsWith("[ar:") ||
++            trimmed.startsWith("[al:") || trimmed.startsWith("[by:") ||
++            trimmed.startsWith("[length:") || trimmed.startsWith("[re:") ||
++            trimmed.startsWith("[ve:") || trimmed.startsWith("[offset:")) {
++            return@forEach
++        }
++        val matches = timestampPattern.findAll(trimmed).toList()
++        if (matches.isNotEmpty()) {
++            val text = trimmed.replace(timestampPattern, "").trim()
++            for (match in matches) {
++                val min = match.groupValues[1].toLongOrNull() ?: 0L
++                val sec = match.groupValues[2].toLongOrNull() ?: 0L
++                val fracStr = match.groupValues[3]
++                val fracMs = when (fracStr.length) {
++                    1 -> (fracStr.toLongOrNull() ?: 0L) * 100L
++                    2 -> (fracStr.toLongOrNull() ?: 0L) * 10L
++                    3 -> fracStr.toLongOrNull() ?: 0L
++                    else -> 0L
++                }
++                val timestampMs = (min * 60 + sec) * 1000L + fracMs
++                if (text.isNotEmpty() || lines.isNotEmpty()) {
++                    lines.add(LyricLine(timestampMs, text))
++                }
+             }
+         }
+     }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/stopwatch/ui/viewmodel/StopwatchPopupChipViewModel.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/stopwatch/ui/viewmodel/StopwatchPopupChipViewModel.kt
+index 1ae9f8e4d..9e8b8a8c9 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/stopwatch/ui/viewmodel/StopwatchPopupChipViewModel.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/stopwatch/ui/viewmodel/StopwatchPopupChipViewModel.kt
+@@ -16,6 +16,8 @@
+ 
+ package com.android.systemui.statusbar.quickactions.stopwatch.ui.viewmodel
+ 
++import java.util.concurrent.ConcurrentHashMap
++
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.rounded.Flag
+ import androidx.compose.material.icons.rounded.Pause
+@@ -60,6 +62,8 @@ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.map
+ 
+ /** ViewModel backing the stopwatch page inside the dynamic island. */
++private val stopwatchBaseCache = ConcurrentHashMap<String, Long>()
++
+ class StopwatchPopupChipViewModel
+ @AssistedInject
+ constructor(
+@@ -84,6 +88,7 @@ constructor(
+                         }
+ 
+                         override fun onEntryRemoved(entry: NotificationEntry, reason: Int) {
++                            stopwatchBaseCache.remove(entry.key)
+                             trySend(Unit)
+                         }
+ 
+@@ -169,11 +174,20 @@ private fun NotificationEntry.toStopwatchModel(
+             contentDescription = ContentDescription.Resource(R.string.dynamic_island_stopwatch_title),
+         )
+ 
++    val rawBase = chronometer.baseElapsedRealtimeMs
++    val cachedBase = stopwatchBaseCache[sbn.key]
++    val stabilizedBase = if (cachedBase != null && kotlin.math.abs(rawBase - cachedBase) < 2500L) {
++        cachedBase
++    } else {
++        stopwatchBaseCache[sbn.key] = rawBase
++        rawBase
++    }
++
+     return StopwatchPopupModel(
+         icon = fallbackIcon,
+         title = context.getString(R.string.dynamic_island_stopwatch_title),
+         subtitle = appLabel.takeUnless { it.isBlank() },
+-        baseElapsedRealtimeMs = chronometer.baseElapsedRealtimeMs,
++        baseElapsedRealtimeMs = stabilizedBase,
+         isRunning = isRunning(notification),
+         elapsedTimeText =
+             chronometer.elapsedText.takeUnless {
+@@ -246,8 +260,12 @@ private fun NotificationEntry.extractChronometerSnapshot(context: Context): Chro
+                     .getOrNull()
+                     ?: return@mapNotNull null
+             val chronometer = rootView.findChronometer() ?: return@mapNotNull null
++            val base = if (chronometer.base > 0L) chronometer.base else {
++                val whenTime = if (notification.getWhen() != 0L) notification.getWhen() else sbn.postTime
++                whenTime + (android.os.SystemClock.elapsedRealtime() - System.currentTimeMillis())
++            }
+             ChronometerSnapshot(
+-                baseElapsedRealtimeMs = chronometer.base,
++                baseElapsedRealtimeMs = base,
+                 isCountDown = chronometer.isCountDown,
+                 elapsedText = chronometer.text?.toString().orEmpty(),
+             )
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/RealtimeTimerText.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/RealtimeTimerText.kt
+index 57d7e3feb..08ec20539 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/RealtimeTimerText.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/RealtimeTimerText.kt
+@@ -26,14 +26,18 @@ import kotlinx.coroutines.delay
+ 
+ @Composable
+ fun rememberElapsedDurationText(baseElapsedRealtimeMs: Long): String {
+-    var now by remember(baseElapsedRealtimeMs) {
++    val timerKey = baseElapsedRealtimeMs / 2000L
++    var now by remember(timerKey) {
+         mutableLongStateOf(android.os.SystemClock.elapsedRealtime())
+     }
+ 
+-    LaunchedEffect(baseElapsedRealtimeMs) {
++    LaunchedEffect(timerKey) {
+         while (true) {
+-            now = android.os.SystemClock.elapsedRealtime()
+-            delay(1000L)
++            val current = android.os.SystemClock.elapsedRealtime()
++            now = current
++            val elapsed = (current - baseElapsedRealtimeMs).coerceAtLeast(0L)
++            val timeToNextSec = 1000L - (elapsed % 1000L)
++            delay(if (timeToNextSec <= 0L) 1000L else timeToNextSec)
+         }
+     }
+ 
+-- 
+2.43.0
+

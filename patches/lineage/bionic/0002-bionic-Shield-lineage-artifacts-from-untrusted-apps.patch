@@ -1,0 +1,71 @@
+From 2248637a81183b4b9d8b7c802e5c6ec340b97da9 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 27 Nov 2026 17:32:28 +0000
+Subject: [PATCH] bionic: Shield lineage artifacts from untrusted apps
+
+---
+ libc/bionic/custom_rom_hide.cpp | 39 ++++++++++++++++++++++++---------
+ 1 file changed, 29 insertions(+), 10 deletions(-)
+
+diff --git a/libc/bionic/custom_rom_hide.cpp b/libc/bionic/custom_rom_hide.cpp
+index 5236872..13ff95c 100644
+--- a/libc/bionic/custom_rom_hide.cpp
++++ b/libc/bionic/custom_rom_hide.cpp
+@@ -1,25 +1,44 @@
+ /*
+- * Neutralized custom_rom_hide implementation.
+- * All functions are no-ops to allow external PIF / Zygisk modules to manage
+- * properties and attestation without OS-level interference, matching LineageOS behavior.
++ * Custom ROM artifact protection.
++ * Shields custom ROM internal framework signatures from untrusted third-party apps
++ * without interfering with system services, Zygote, or KeyStore/PIF attestation.
+  */
+ 
+ #include "custom_rom_hide.h"
++#include <unistd.h>
++#include <string.h>
+ 
+-bool custom_rom_hide_is_app_process() {
++static inline bool is_target_artifact(const char* path) {
++    if (!path) return false;
++    if (strstr(path, "org.lineageos.platform")) return true;
++    if (strstr(path, "LineageFrameworksOverlay")) return true;
++    if (strstr(path, "addon.d")) return true;
+     return false;
+ }
+ 
+-bool custom_rom_hide_should_block(const char*) {
+-    return false;
++static inline bool is_untrusted_app() {
++    // Android application UIDs start at FIRST_APPLICATION_UID = 10000.
++    // Root (0), system (1000), radio, media, etc. are < 10000.
++    return getuid() >= 10000;
+ }
+ 
+-bool custom_rom_hide_should_block_at(int, const char*) {
+-    return false;
++bool custom_rom_hide_is_app_process() {
++    return is_untrusted_app();
+ }
+ 
+-bool custom_rom_hide_should_filter_dirent(int, const char*) {
+-    return false;
++bool custom_rom_hide_should_block(const char* path) {
++    if (!path || !is_untrusted_app()) return false;
++    return is_target_artifact(path);
++}
++
++bool custom_rom_hide_should_block_at(int /*dirfd*/, const char* path) {
++    if (!path || !is_untrusted_app()) return false;
++    return is_target_artifact(path);
++}
++
++bool custom_rom_hide_should_filter_dirent(int /*dirfd*/, const char* name) {
++    if (!name || !is_untrusted_app()) return false;
++    return is_target_artifact(name);
+ }
+ 
+ bool custom_rom_hide_is_symlink(const char*) {
+-- 
+2.43.0
+

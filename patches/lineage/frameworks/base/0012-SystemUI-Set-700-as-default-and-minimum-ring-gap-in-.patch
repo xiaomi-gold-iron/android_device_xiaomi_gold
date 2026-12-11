@@ -1,0 +1,35 @@
+From 41f04358dad2741a7eafd75f3f0179210af943fb Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 12:49:26 +0000
+Subject: [PATCH 12/13] SystemUI: Set 700 as default and minimum ring gap in
+ CutoutProgressSettings
+
+---
+ .../systemui/cutoutprogress/CutoutProgressSettings.java       | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java b/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
+index bc0a9a3c0..d91cd4de2 100644
+--- a/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
++++ b/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
+@@ -144,7 +144,7 @@ public final class CutoutProgressSettings {
+     private static final int DEF_ERROR_COLOR = 0xFFF44336;
+     private static final int DEF_FINISH_FLASH_COLOR = Color.WHITE;
+     private static final float DEF_STROKE_DP = 2.0f;
+-    private static final float DEF_RING_GAP = 0.8f;
++    private static final float DEF_RING_GAP = 0.7f;
+     private static final int DEF_OPACITY = 90;
+     private static final boolean DEF_CLOCKWISE = true;
+     private static final int DEF_FINISH_STYLE = 0;
+@@ -260,7 +260,7 @@ public final class CutoutProgressSettings {
+     }
+ 
+     public float getRingGap() {
+-        return getInt(KEY_RING_GAP_X1000, (int)(DEF_RING_GAP * 1000)) / 1000f;
++        return Math.max(700, getInt(KEY_RING_GAP_X1000, (int)(DEF_RING_GAP * 1000))) / 1000f;
+     }
+ 
+     public int getOpacity() {
+-- 
+2.43.0
+

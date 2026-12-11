@@ -1,0 +1,81 @@
+From 9f3336224e40d00772b5a2c0506a841e16a62f7f Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 15:56:26 +0000
+Subject: [PATCH] DynamicIsland: Use tabular figures and stable minWidth for
+ timers
+
+---
+ .../ui/compose/StatusBarDynamicIslandChip.kt  | 22 ++++++++++++++-----
+ 1 file changed, 17 insertions(+), 5 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/StatusBarDynamicIslandChip.kt b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/StatusBarDynamicIslandChip.kt
+index 65e1f8934..7823de4f5 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/StatusBarDynamicIslandChip.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/quickactions/ui/compose/StatusBarDynamicIslandChip.kt
+@@ -310,9 +310,12 @@ fun StatusBarDynamicIslandChip(
+                                 MaterialTheme.typography.labelLarge.copy(
+                                     fontSize = CosIsland.TextSize,
+                                     fontWeight = FontWeight.Medium,
++                                    fontFeatureSettings = "tnum",
+                                 )
+                             } else {
+-                                MaterialTheme.typography.labelLarge
++                                MaterialTheme.typography.labelLarge.copy(
++                                    fontFeatureSettings = "tnum",
++                                )
+                             },
+                         color = if (cos) CosIsland.TextColor else chipContentColor,
+                         maxLines = 1,
+@@ -549,10 +552,18 @@ private fun UtilityStatusIslandChip(
+             UprightContent {
+                 Text(
+                     text = utilityText,
+-                    style = MaterialTheme.typography.labelLarge,
++                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                     color = contentTint,
+                     maxLines = 1,
+                     overflow = TextOverflow.Ellipsis,
++                    textAlign = TextAlign.Center,
++                    modifier =
++                        if (viewModel.popupContent is PopupContentModel.Stopwatch ||
++                            viewModel.popupContent is PopupContentModel.ScreenRecord) {
++                            Modifier.defaultMinSize(minWidth = 44.dp * widthScale)
++                        } else {
++                            Modifier
++                        },
+                 )
+             }
+             pageDots()
+@@ -567,7 +578,7 @@ private fun UtilityStatusIslandChip(
+             UprightContent {
+                 Text(
+                     text = utilityText,
+-                    style = MaterialTheme.typography.labelLarge,
++                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                     color = contentTint,
+                     maxLines = 1,
+                     overflow = TextOverflow.Ellipsis,
+@@ -603,7 +614,7 @@ private fun UtilityStatusIslandChip(
+                 ) {
+                     Text(
+                         text = utilityText,
+-                        style = MaterialTheme.typography.labelLarge,
++                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                         color = contentTint,
+                         maxLines = 1,
+                         overflow = TextOverflow.Ellipsis,
+@@ -661,9 +672,10 @@ private fun StatusContent(
+         ) {
+             Text(
+                 text = text,
+-                style = MaterialTheme.typography.labelLarge,
++                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                 color = color,
+                 maxLines = 1,
++                modifier = Modifier.defaultMinSize(minWidth = 44.dp),
+             )
+             if (pageCount > 1) {
+                 PageDots(count = pageCount, index = pageIndex, color = color, onClick = onNextPage)
+-- 
+2.43.0
+

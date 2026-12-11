@@ -1,0 +1,37 @@
+From d8ff30123d41e52cf38a65df4f22cd44133642dd Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Sat, 28 Nov 2026 04:27:32 +0000
+Subject: [PATCH] rro_overlays: Rename Pixelframework-res to
+ PixelFrameworkOverlay
+
+---
+ config/rro_overlays.mk                     | 2 +-
+ rro_overlays/Pixelframework-res/Android.bp | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/config/rro_overlays.mk b/config/rro_overlays.mk
+index 017bdcd..96273d3 100644
+--- a/config/rro_overlays.mk
++++ b/config/rro_overlays.mk
+@@ -50,7 +50,7 @@ PRODUCT_PACKAGES += \
+     PixelSetupWizardOverlayExpressive \
+     PixelTeleService \
+     PixelTelecom \
+-    Pixelframework-res \
++    PixelFrameworkOverlay \
+     ProactiveAssistOverlay2026 \
+     SpoonOverlay2025 \
+     SystemUIGXOverlay \
+diff --git a/rro_overlays/Pixelframework-res/Android.bp b/rro_overlays/Pixelframework-res/Android.bp
+index d8496b1..b3bd727 100644
+--- a/rro_overlays/Pixelframework-res/Android.bp
++++ b/rro_overlays/Pixelframework-res/Android.bp
+@@ -1,4 +1,4 @@
+ runtime_resource_overlay {
+-    name: "Pixelframework-res",
++    name: "PixelFrameworkOverlay",
+     product_specific: true,
+ }
+-- 
+2.43.0
+
