@@ -26,17 +26,29 @@ PRODUCT_MODEL := 2312DRAABG
 
 PRODUCT_GMS_CLIENTID_BASE := android-xiaomi
 
-# Shown in the LineageOS version in Settings: 24.0-<date>-UNOFFICIAL-Betterr-gold
-TARGET_UNOFFICIAL_BUILD_ID := Betterr
-
 # The Dolby app is the audio effects panel
 TARGET_EXCLUDES_AUDIOFX := true
 
-# LineageOS's own apps: Trebuchet and the updater, with the list of published
-# builds
-PRODUCT_PACKAGES += \
-    LauncherOverlayGold \
-    UpdaterOverlayGold
+# Lunch banner maintainer variable
+RISING_MAINTAINER := Ayus
 
-PRODUCT_PRODUCT_PROPERTIES += \
-    lineage.updater.uri=https://raw.githubusercontent.com/Star-caorui/lineageos-gold/main/updates/rk/{incr}.json
+# Chipset/Maintainer properties (ro.rising.chipset/ro.rising.maintainer) 
+# Set RISING_MAINTAINER for version control 
+# (Optional if builder is setting properties via init_<device>.cpp)
+PRODUCT_BUILD_PROP_OVERRIDES += \
+    RisingChipset="Dimensity 6080" \
+    RisingMaintainer="Ayus" \
+    BuildDesc="gold_in_global-user 15 AP3A.240905.015.A2 OS3.0.6.0.VNQMIXM release-keys" \
+    BuildFingerprint="Redmi/gold_in_global/gold:15/AP3A.240905.015.A2/OS3.0.6.0.VNQMIXM:user/release-keys" \
+    DeviceProduct=gold_in_global \
+    DeviceName=gold
+
+# Disable/enable blur support, false by default
+TARGET_ENABLE_BLUR := true
+
+# Whether to ship aperture camera, false by default
+PRODUCT_NO_CAMERA := false
+
+# Core Gapps
+WITH_GMS := true
+
