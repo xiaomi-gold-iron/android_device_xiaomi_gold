@@ -11,3 +11,4 @@ scp.img;AB
 spmfw.img;AB
 sspm.img;AB
 tee.img;AB
+lk.img;AB
