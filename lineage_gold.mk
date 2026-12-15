@@ -52,6 +52,9 @@ PRODUCT_NO_CAMERA := false
 # Core Gapps
 WITH_GMS := true
 
+# Optional battery design capacity
+RISING_BATTERY_CAPACITY := 5000
+
 # Signing keys
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/lineage-priv/keys/releasekey
 PRODUCT_OTA_PUBLIC_KEYS := vendor/lineage-priv/keys/releasekey
