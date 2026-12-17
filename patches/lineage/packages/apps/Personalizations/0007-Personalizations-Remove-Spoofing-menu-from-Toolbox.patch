@@ -1,0 +1,30 @@
+From 6d188b5efbadccd2afc65defe2a6a847dc427cc7 Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 18:19:54 +0800
+Subject: [PATCH 7/7] Personalizations: Remove Spoofing menu from Toolbox
+
+Hide the built-in Spoofing entry in rising_settings_toolbox.xml since ROM-level spoofing is replaced by the device PropertyVirtualizer setup.
+---
+ res/xml/rising_settings_toolbox.xml | 6 ------
+ 1 file changed, 6 deletions(-)
+
+diff --git a/res/xml/rising_settings_toolbox.xml b/res/xml/rising_settings_toolbox.xml
+index db81732..3c0fa25 100644
+--- a/res/xml/rising_settings_toolbox.xml
++++ b/res/xml/rising_settings_toolbox.xml
+@@ -35,12 +35,6 @@
+             android:summary="@string/security_summary"
+             android:fragment="com.rising.settings.fragments.Security" />
+ 
+-        <com.android.settings.preferences.ui.AdaptivePreference
+-            android:key="spoofing"
+-            android:icon="@drawable/ic_key"
+-            android:title="@string/spoofing_title"
+-            android:summary="@string/spoofing_title_summary"
+-            android:fragment="com.rising.settings.fragments.Spoof" />
+ 
+        <!-- QuickSwitch -->
+         <com.android.settings.preferences.ui.AdaptivePreference
+-- 
+2.47.3
+

@@ -1,2 +1,6 @@
 # Lets the framework hand vendor audio parameters to the translator in system_ext
 ro.audio.ihaladaptervendorextension_enabled=true
+
+# Disable built-in ROM spoofing (handled by PropertyVirtualizer)
+ro.rising.spoof.pif=false
+ro.rising.spoof.trickystore=false
