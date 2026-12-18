@@ -1,0 +1,10 @@
+service pif_updater /system_ext/bin/pif_updater.sh
+    class late_start
+    user root
+    group root inet net_raw
+    oneshot
+    disabled
+    seclabel u:r:pif_updater:s0
+
+on property:sys.boot_completed=1 && property:sys.pif.fetched=
+    start pif_updater

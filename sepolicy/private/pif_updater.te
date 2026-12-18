@@ -1,0 +1,22 @@
+type pif_updater, domain, coredomain;
+type pif_updater_exec, system_file_type, exec_type, file_type;
+
+typeattribute pif_updater mlstrustedsubject;
+
+init_daemon_domain(pif_updater)
+net_domain(pif_updater)
+
+allow pif_updater shell_exec:file rx_file_perms;
+allow pif_updater toolbox_exec:file rx_file_perms;
+allow pif_updater system_file:file execute_no_trans;
+
+set_prop(pif_updater, system_gold_pif_prop)
+
+allow pif_updater { gmscore_app priv_app_all }:dir r_dir_perms;
+allow pif_updater { gmscore_app priv_app_all }:file r_file_perms;
+allow pif_updater { gmscore_app priv_app_all }:process sigkill;
+
+# Allow Zygote, DroidGuard, and Play Store to read runtime PIF properties
+get_prop(zygote, system_gold_pif_prop)
+get_prop(gmscore_app, system_gold_pif_prop)
+get_prop(priv_app_all, system_gold_pif_prop)

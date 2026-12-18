@@ -224,3 +224,4 @@ BOARD_AVB_VBMETA_VENDOR_ROLLBACK_INDEX_LOCATION := 4
 
 # Inherit the proprietary files
 include vendor/xiaomi/gold/BoardConfigVendor.mk
+-include vendor/xiaomi/miuicamera-gold/BoardConfigVendor.mk

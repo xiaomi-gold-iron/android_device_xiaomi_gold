@@ -1,68 +1,136 @@
-From 84ad52e0f26849fb83863cca206419ec919e0e0c Mon Sep 17 00:00:00 2001
+From 4d5154f69c24857e087a1eb24979fd355499db14 Mon Sep 17 00:00:00 2001
 From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
 Date: Wed, 16 Dec 2026 18:22:44 +0800
-Subject: [PATCH] base: Add PropertyVirtualizer PIF spoofing hooks
+Subject: [PATCH] base: Add dynamic PropertyVirtualizer PIF spoofing hooks
 
-Install native property_virtualizer hooks in Zygote and Java Build property
-virtualization in ActivityThread for Play Integrity attestation processes.
+Install native property_virtualizer hooks in Zygote and Java Build property virtualization in ActivityThread backed by runtime sys.pif.* properties with built-in Pixel 10 fallback (no on-disk files). Also support spoofVendingBuild and spoofVendingSdk for Play Store.
 ---
- core/java/android/app/ActivityThread.java   |  33 ++
+ core/java/android/app/ActivityThread.java   |  97 ++++
  core/jni/Android.bp                         |   2 +
- core/jni/com_android_internal_os_Zygote.cpp |  35 ++
- core/jni/pif_config.cpp                     | 289 +++++++++++
- core/jni/pif_config.hpp                     |  30 ++
+ core/jni/com_android_internal_os_Zygote.cpp |  17 +
+ core/jni/pif_config.cpp                     | 332 ++++++++++++
+ core/jni/pif_config.hpp                     |  31 ++
  core/jni/property_virtualizer.cpp           | 542 ++++++++++++++++++++
  core/jni/property_virtualizer.hpp           |  16 +
- 7 files changed, 947 insertions(+)
+ 7 files changed, 1037 insertions(+)
  create mode 100644 core/jni/pif_config.cpp
  create mode 100644 core/jni/pif_config.hpp
  create mode 100644 core/jni/property_virtualizer.cpp
  create mode 100644 core/jni/property_virtualizer.hpp
 
 diff --git a/core/java/android/app/ActivityThread.java b/core/java/android/app/ActivityThread.java
-index d0a5fae2c..950b5be87 100644
+index d0a5fae2c..6ce9ac9c9 100644
 --- a/core/java/android/app/ActivityThread.java
 +++ b/core/java/android/app/ActivityThread.java
-@@ -8237,6 +8237,39 @@ public final class ActivityThread extends ClientTransactionHandler
+@@ -8237,6 +8237,10 @@ public final class ActivityThread extends ClientTransactionHandler
          final ContextImpl appContext = ContextImpl.createAppContext(this, data.info);
          mConfigurationController.updateLocaleListFromAppContext(appContext);
  
 +        if ("com.google.android.gms.unstable".equals(data.processName) || "com.android.vending".equals(data.processName)) {
-+            try {
-+                String[] strProps = {"FINGERPRINT", "MANUFACTURER", "BRAND", "MODEL", "PRODUCT", "DEVICE", "ID", "TYPE", "TAGS"};
-+                String[] strValues = {
-+                    "Redmi/vnd_gold/gold:15/AP3A.240905.015.A2/OS3.0.6.0.VNQMIXM:user/release-keys",
-+                    "Xiaomi", "Redmi", "gold", "vnd_gold", "gold", "AP3A.240905.015.A2", "user", "release-keys"
-+                };
-+                for (int i = 0; i < strProps.length; i++) {
-+                    java.lang.reflect.Field f = android.os.Build.class.getDeclaredField(strProps[i]);
-+                    f.setAccessible(true);
-+                    f.set(null, strValues[i]);
-+                }
-+                
-+                String[] verProps = {"RELEASE", "INCREMENTAL", "SECURITY_PATCH"};
-+                String[] verValues = {"15", "OS3.0.6.0.VNQMIXM", "2026-02-01"};
-+                for (int i = 0; i < verProps.length; i++) {
-+                    java.lang.reflect.Field f = android.os.Build.VERSION.class.getDeclaredField(verProps[i]);
-+                    f.setAccessible(true);
-+                    f.set(null, verValues[i]);
-+                }
-+
-+                try {
-+                    java.lang.reflect.Field sdkInt = android.os.Build.VERSION.class.getDeclaredField("DEVICE_INITIAL_SDK_INT");
-+                    sdkInt.setAccessible(true);
-+                    sdkInt.set(null, 33);
-+                } catch (NoSuchFieldException ignored) { }
-+
-+                android.util.Log.i("PIF", "Successfully spoofed Java Build properties for " + data.processName);
-+            } catch (Exception e) {
-+                android.util.Log.e("PIF", "Failed to spoof Java Build properties", e);
-+            }
++            applyPifBuildSpoof(data.processName);
 +        }
 +
  
          // Initialize the default http proxy in this process.
          Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, "Setup proxies");
+@@ -9735,4 +9739,97 @@ public final class ActivityThread extends ClientTransactionHandler
+     // ------------------ Regular JNI ------------------------
+     private native void nPurgePendingResources();
+     private native void nInitZygoteChildHeapProfiling();
++
++    private static void applyPifBuildSpoof(String processName) {
++        try {
++            java.util.Map<String, String> map = new java.util.HashMap<>();
++            String sysFp = android.os.SystemProperties.get("sys.pif.fingerprint", "");
++            if (!sysFp.isEmpty()) {
++                map.put("FINGERPRINT", sysFp);
++                map.put("MANUFACTURER", android.os.SystemProperties.get("sys.pif.manufacturer", "Google"));
++                map.put("MODEL", android.os.SystemProperties.get("sys.pif.model", "Pixel 10"));
++                map.put("SECURITY_PATCH", android.os.SystemProperties.get("sys.pif.security_patch", "2026-12-05"));
++                map.put("DEVICE_INITIAL_SDK_INT", android.os.SystemProperties.get("sys.pif.initial_sdk", "36"));
++            } else {
++                map.put("FINGERPRINT", "google/frankel_beta/frankel:CANARY/ZP11.261120.006/17159518:user/release-keys");
++                map.put("MANUFACTURER", "Google");
++                map.put("MODEL", "Pixel 10");
++                map.put("SECURITY_PATCH", "2026-12-05");
++                map.put("DEVICE_INITIAL_SDK_INT", "36");
++            }
++            map.put("spoofBuild", android.os.SystemProperties.get("sys.pif.spoof_build", "true"));
++            map.put("spoofVendingBuild", android.os.SystemProperties.get("sys.pif.spoof_vending_build", "true"));
++            map.put("spoofVendingSdk", android.os.SystemProperties.get("sys.pif.spoof_vending_sdk", "false"));
++
++            String fp = map.get("FINGERPRINT");
++            if (fp != null && !fp.isEmpty()) {
++                String[] parts = fp.split("[/:]");
++                String[] keys = {"BRAND", "PRODUCT", "DEVICE", "RELEASE", "ID", "INCREMENTAL", "TYPE", "TAGS"};
++                for (int i = 0; i < keys.length && i < parts.length; i++) {
++                    if (!map.containsKey(keys[i]) || map.get(keys[i]).isEmpty()) {
++                        map.put(keys[i], parts[i]);
++                    }
++                }
++            }
++
++            boolean spoofBuild = !"false".equalsIgnoreCase(map.get("spoofBuild"))
++                    && !"0".equals(map.get("spoofBuild"));
++            boolean spoofVendingBuild = "true".equalsIgnoreCase(map.get("spoofVendingBuild"))
++                    || "1".equals(map.get("spoofVendingBuild"));
++            boolean spoofVendingSdk = "true".equalsIgnoreCase(map.get("spoofVendingSdk"))
++                    || "1".equals(map.get("spoofVendingSdk"));
++
++            boolean isVending = "com.android.vending".equals(processName);
++            if (isVending && !spoofVendingBuild) {
++                if (spoofVendingSdk && android.os.Build.VERSION.SDK_INT > 32) {
++                    java.lang.reflect.Field sdk = android.os.Build.VERSION.class.getDeclaredField("SDK_INT");
++                    sdk.setAccessible(true);
++                    sdk.setInt(null, 32);
++                    sdk.setAccessible(false);
++                    android.util.Log.i("PIF", "Spoofed Vending SDK_INT to 32");
++                }
++                return;
++            }
++            if (!isVending && !spoofBuild) {
++                return;
++            }
++
++            String[] strProps = {"FINGERPRINT", "MANUFACTURER", "BRAND", "MODEL", "PRODUCT", "DEVICE", "ID", "TYPE", "TAGS"};
++            for (String prop : strProps) {
++                String val = map.get(prop);
++                if (val != null && !val.isEmpty()) {
++                    java.lang.reflect.Field f = android.os.Build.class.getDeclaredField(prop);
++                    f.setAccessible(true);
++                    f.set(null, val);
++                    f.setAccessible(false);
++                }
++            }
++
++            String[] verProps = {"RELEASE", "INCREMENTAL", "SECURITY_PATCH"};
++            for (String prop : verProps) {
++                String val = map.get(prop);
++                if (val != null && !val.isEmpty()) {
++                    java.lang.reflect.Field f = android.os.Build.VERSION.class.getDeclaredField(prop);
++                    f.setAccessible(true);
++                    f.set(null, val);
++                    f.setAccessible(false);
++                }
++            }
++
++            String initialSdk = map.get("DEVICE_INITIAL_SDK_INT");
++            if (initialSdk != null && !initialSdk.isEmpty()) {
++                try {
++                    int sdkVal = Integer.parseInt(initialSdk);
++                    java.lang.reflect.Field sdkInt = android.os.Build.VERSION.class.getDeclaredField("DEVICE_INITIAL_SDK_INT");
++                    sdkInt.setAccessible(true);
++                    sdkInt.setInt(null, sdkVal);
++                    sdkInt.setAccessible(false);
++                } catch (NoSuchFieldException | NumberFormatException ignored) { }
++            }
++
++            android.util.Log.i("PIF", "Successfully spoofed Java Build properties for " + processName);
++        } catch (Exception e) {
++            android.util.Log.e("PIF", "Failed to spoof Java Build properties", e);
++        }
++    }
+ }
 diff --git a/core/jni/Android.bp b/core/jni/Android.bp
 index 2b61a21bc..e9cdd6cc8 100644
 --- a/core/jni/Android.bp
@@ -77,7 +145,7 @@ index 2b61a21bc..e9cdd6cc8 100644
                  "fd_utils.cpp",
                  "android_hardware_input_InputWindowHandle.cpp",
 diff --git a/core/jni/com_android_internal_os_Zygote.cpp b/core/jni/com_android_internal_os_Zygote.cpp
-index 15a7ee4a0..776bed535 100644
+index 15a7ee4a0..422f22e21 100644
 --- a/core/jni/com_android_internal_os_Zygote.cpp
 +++ b/core/jni/com_android_internal_os_Zygote.cpp
 @@ -86,6 +86,7 @@
@@ -88,7 +156,7 @@ index 15a7ee4a0..776bed535 100644
  #include "nativebridge/native_bridge.h"
  
  #if defined(__BIONIC__)
-@@ -2195,6 +2196,40 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids,
+@@ -2195,6 +2196,22 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids,
      // Unset the SIGCHLD handler, but keep ignoring SIGHUP (rationale in SetSignalHandlers).
      UnsetChldSignalHandler();
  
@@ -96,32 +164,14 @@ index 15a7ee4a0..776bed535 100644
 +        std::string process_name_str = nice_name.value();
 +        
 +        if (process_name_str == "com.google.android.gms.unstable") {
-+            pif::Config config;
-+            config.spoofBuild = true;
-+            config.spoofProps = true;
-+            config.deviceInitialSdkInt = "33";
-+            config.securityPatch = "2026-02-01";
-+            config.buildId = "AP3A.240905.015.A2";
-+            config.debug = true;
-+            
-+            config.propMap["FINGERPRINT"] = "Redmi/vnd_gold/gold:15/AP3A.240905.015.A2/OS3.0.6.0.VNQMIXM:user/release-keys";
-+            config.propMap["MANUFACTURER"] = "Xiaomi";
-+            config.propMap["BRAND"] = "Redmi";
-+            config.propMap["MODEL"] = "gold";
-+            config.propMap["DEVICE"] = "gold";
-+            config.propMap["PRODUCT"] = "vnd_gold";
-+            config.propMap["ID"] = "AP3A.240905.015.A2";
-+            config.propMap["RELEASE"] = "15";
-+            config.propMap["INCREMENTAL"] = "OS3.0.6.0.VNQMIXM";
-+            config.propMap["TYPE"] = "user";
-+            config.propMap["TAGS"] = "release-keys";
-+            config.propMap["SECURITY_PATCH"] = "2026-02-01";
-+            
-+            bool success = pif::property_virtualizer::install(config);
-+            if (!success) {
-+                ALOGE("Virtualization failed for %s", process_name_str.c_str());
-+            } else {
-+                ALOGI("Virtualization succeeded for %s", process_name_str.c_str());
++            pif::Config config = pif::loadConfigFromSystemProperties();
++            if (config.spoofProps) {
++                bool success = pif::property_virtualizer::install(config);
++                if (!success) {
++                    ALOGE("Virtualization failed for %s", process_name_str.c_str());
++                } else {
++                    ALOGI("Virtualization succeeded for %s", process_name_str.c_str());
++                }
 +            }
 +        }
 +    }
@@ -131,14 +181,15 @@ index 15a7ee4a0..776bed535 100644
          if (env->ExceptionCheck()) {
 diff --git a/core/jni/pif_config.cpp b/core/jni/pif_config.cpp
 new file mode 100644
-index 000000000..0a5c820b4
+index 000000000..aecdea71f
 --- /dev/null
 +++ b/core/jni/pif_config.cpp
-@@ -0,0 +1,289 @@
+@@ -0,0 +1,332 @@
 +#include "pif_config.hpp"
 +
 +#include <array>
 +#include <cstdint>
++#include <sys/system_properties.h>
 +#include <unistd.h>
 +#include <vector>
 +
@@ -422,14 +473,56 @@ index 000000000..0a5c820b4
 +        config = std::move(parsed);
 +        return true;
 +    }
-+}
 +
++    namespace {
++        std::string getSysProp(const char *name) {
++            char buf[PROP_VALUE_MAX] = {};
++            const int len = __system_property_get(name, buf);
++            return len > 0 ? std::string(buf, static_cast<size_t>(len)) : std::string();
++        }
++    }
++
++    Config loadConfigFromSystemProperties() {
++        std::string content;
++        std::string fp = getSysProp("sys.pif.fingerprint");
++        if (!fp.empty()) {
++            content += "FINGERPRINT=" + fp + "\n";
++            std::string mfg = getSysProp("sys.pif.manufacturer");
++            content += "MANUFACTURER=" + (mfg.empty() ? std::string("Google") : mfg) + "\n";
++            std::string mdl = getSysProp("sys.pif.model");
++            content += "MODEL=" + (mdl.empty() ? std::string("Pixel 10") : mdl) + "\n";
++            std::string sp = getSysProp("sys.pif.security_patch");
++            content += "SECURITY_PATCH=" + (sp.empty() ? std::string("2026-12-05") : sp) + "\n";
++            std::string sdk = getSysProp("sys.pif.initial_sdk");
++            content += "DEVICE_INITIAL_SDK_INT=" + (sdk.empty() ? std::string("36") : sdk) + "\n";
++        } else {
++            content =
++                "FINGERPRINT=google/frankel_beta/frankel:CANARY/ZP11.261120.006/17159518:user/release-keys\n"
++                "MANUFACTURER=Google\n"
++                "MODEL=Pixel 10\n"
++                "SECURITY_PATCH=2026-12-05\n"
++                "DEVICE_INITIAL_SDK_INT=36\n";
++        }
++        std::string sb = getSysProp("sys.pif.spoof_build");
++        std::string spf = getSysProp("sys.pif.spoof_props");
++        std::string svb = getSysProp("sys.pif.spoof_vending_build");
++        std::string svs = getSysProp("sys.pif.spoof_vending_sdk");
++        content += "spoofBuild=" + (sb.empty() ? std::string("true") : sb) + "\n";
++        content += "spoofProps=" + (spf.empty() ? std::string("true") : spf) + "\n";
++        content += "spoofProvider=false\n";
++        content += "spoofSignature=false\n";
++        content += "spoofVendingBuild=" + (svb.empty() ? std::string("true") : svb) + "\n";
++        content += "spoofVendingSdk=" + (svs.empty() ? std::string("false") : svs) + "\n";
++        content += "DEBUG=false\n";
++        return parseConfig(content);
++    }
++}
 diff --git a/core/jni/pif_config.hpp b/core/jni/pif_config.hpp
 new file mode 100644
-index 000000000..d810f5428
+index 000000000..5799783c9
 --- /dev/null
 +++ b/core/jni/pif_config.hpp
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,31 @@
 +#pragma once
 +
 +#include <string>
@@ -456,6 +549,7 @@ index 000000000..d810f5428
 +    };
 +
 +    [[nodiscard]] Config parseConfig(std::string_view content);
++    [[nodiscard]] Config loadConfigFromSystemProperties();
 +    [[nodiscard]] bool writeConfig(int fd, const Config &config);
 +    [[nodiscard]] bool readConfig(int fd, Config &config);
 +}

@@ -1,0 +1,17 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+sh_binary {
+    name: "pif_updater.sh",
+    src: "pif_updater.sh",
+    system_ext_specific: true,
+}
+
+prebuilt_etc {
+    name: "init.pif.rc",
+    src: "init.pif.rc",
+    relative_install_path: "init",
+    system_ext_specific: true,
+}

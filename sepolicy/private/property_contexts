@@ -9,3 +9,5 @@ ro.product.vendor.marketname u:object_r:system_gold_marketname_prop:s0 exact str
 ro.product.odm.marketname u:object_r:system_gold_marketname_prop:s0 exact string
 
 ro.miui.build.region u:object_r:system_gold_audio_config_prop:s0 exact string
+
+sys.pif. u:object_r:system_gold_pif_prop:s0 prefix string
