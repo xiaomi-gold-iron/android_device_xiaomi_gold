@@ -1,0 +1,63 @@
+From 1b66aa807f8abe39c13d3c551db70a5d6dc1b53e Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <ayuschatterjee2003@gmail.com>
+Date: Fri, 18 Dec 2026 22:54:03 +0800
+Subject: [PATCH] init: Avoid setting service.adb.root=0 and duplicate build
+ props
+
+LoadDebugProperties() unconditionally creates service.adb.root=0 in
+shell_prop even when debugging is disabled, which triggers a prop-area
+vs libc mismatch in integrity scanners. Only set service.adb.root when
+debug_enabled is true.
+
+SetSafetyNetProps() also re-writes ro.build.type, ro.build.tags, and
+partition build types on user/release-keys builds, bumping their Bionic
+property serial to 2. Drop those redundant writes so init sets them once.
+
+Change-Id: I72a26f9d9f0935fbc74af4ef50db8d631ef75efb
+---
+ init/property_service.cpp | 19 +++++++------------
+ 1 file changed, 7 insertions(+), 12 deletions(-)
+
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+index da6f28d..b5a2d58 100644
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -1243,18 +1243,7 @@ static void SetSafetyNetProps() {
+         {"ro.force.debuggable", "0"},
+         {"ro.adb.secure", "1"},
+         {"ro.secure", "1"},
+-        {"ro.bootimage.build.type", "user"},
+-        {"ro.build.type", "user"},
+         {"ro.build.keys", "release-keys"},
+-        {"ro.build.tags", "release-keys"},
+-        {"ro.system.build.tags", "release-keys"},
+-        {"ro.product.build.type", "user"},
+-        {"ro.system_dlkm.build.type", "user"},
+-        {"ro.odm.build.type", "user"},
+-        {"ro.system.build.type", "user"},
+-        {"ro.system_ext.build.type", "user"},
+-        {"ro.vendor.build.type", "user"},
+-        {"ro.vendor_dlkm.build.type", "user"},
+         {"ro.vendor.boot.warranty_bit", "0"},
+         {"ro.vendor.warranty_bit", "0"},
+         {"vendor.boot.vbmeta.device_state", "locked"},
+@@ -1340,8 +1329,14 @@ void LoadDebugProperties() {
+     bool debug_enabled = debug_value == "1";
+     LOG(INFO) << DEBUG_PROP << " = " << debug_value;
+ 
++    if (debug_enabled) {
++        res = PropertySetNoSocket("service.adb.root", "1", &error);
++        if (res != PROP_SUCCESS) {
++            LOG(ERROR) << "Failed to set debug property 'service.adb.root': err=" << res << " (" << error << ")";
++        }
++    }
++
+     const std::pair<const char*, const char*> debug_props[] = {
+-        {"service.adb.root", debug_enabled ? "1" : "0"},
+         {"ro.adb.secure", debug_enabled ? "0" : "1"},
+         {"ro.debuggable", debug_enabled ? "1" : "0"},
+         {"ro.force.debuggable", debug_enabled ? "1" : "0"}
+-- 
+2.47.3
+
+

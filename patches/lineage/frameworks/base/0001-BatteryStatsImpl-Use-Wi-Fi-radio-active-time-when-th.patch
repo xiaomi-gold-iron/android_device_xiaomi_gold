@@ -1,7 +1,7 @@
-From 8e24220e41a1cccfdbbebda2989bda3263ab8e47 Mon Sep 17 00:00:00 2001
+From 6c31421de1abfc012e398cf9fc53e1575523e4fb Mon Sep 17 00:00:00 2001
 From: Betterr <51264180+Star-caorui@users.noreply.github.com>
 Date: Tue, 3 Nov 2026 16:44:23 +0800
-Subject: [PATCH 01/13] BatteryStatsImpl: Use Wi-Fi radio active time when the
+Subject: [PATCH 01/11] BatteryStatsImpl: Use Wi-Fi radio active time when the
  controller has no stats
 
 Without enhanced power reporting (no link layer stats from the driver),
@@ -40,5 +40,5 @@ index 73e4d7c39..af91dcbb1 100644
                      }
                  }
 -- 
-2.43.0
+2.47.3
 

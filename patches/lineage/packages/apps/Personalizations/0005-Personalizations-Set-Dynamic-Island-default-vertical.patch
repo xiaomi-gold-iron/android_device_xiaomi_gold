@@ -1,0 +1,27 @@
+From 65a142ddcdfdeb5ea019cd934f2c6919f7f48917 Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 18:19:54 +0800
+Subject: [PATCH 5/7] Personalizations: Set Dynamic Island default vertical
+ offset to 15
+
+Default status_bar_dynamic_island_offset_y_dp10 to 15 (1.5dp) for punch-hole alignment.
+---
+ res/xml/dynamic_island_settings.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/res/xml/dynamic_island_settings.xml b/res/xml/dynamic_island_settings.xml
+index 690f384..e721551 100644
+--- a/res/xml/dynamic_island_settings.xml
++++ b/res/xml/dynamic_island_settings.xml
+@@ -51,7 +51,7 @@
+             settings:min="-200"
+             settings:interval="5"
+             settings:units=" (×0.1 dp)"
+-            android:defaultValue="0" />
++            android:defaultValue="15" />
+ 
+         <com.android.settings.preferences.SystemSettingListPreference
+             android:key="status_bar_dynamic_island_popup_color_mode"
+-- 
+2.47.3
+

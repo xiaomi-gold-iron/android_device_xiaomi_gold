@@ -1,7 +1,7 @@
-From 794f521b705ea65c4971151a1b7159e15d33dbd1 Mon Sep 17 00:00:00 2001
+From 49b074e54f436ce326a1dc06d88e77883c012008 Mon Sep 17 00:00:00 2001
 From: Betterr <51264180+Star-caorui@users.noreply.github.com>
 Date: Tue, 3 Nov 2026 17:18:21 +0800
-Subject: [PATCH 02/13] power/stats: Use mobile radio active time when the
+Subject: [PATCH 02/11] power/stats: Use mobile radio active time when the
  modem reports no RX/TX
 
 MobileRadioPowerStatsProcessor charges data transfers only through the
@@ -266,5 +266,5 @@ index 588350532..14d614263 100644
              if (power != 0) {
                  mStatsLayout.setUidPowerEstimate(mTmpUidStatsArray, power);
 -- 
-2.43.0
+2.47.3
 

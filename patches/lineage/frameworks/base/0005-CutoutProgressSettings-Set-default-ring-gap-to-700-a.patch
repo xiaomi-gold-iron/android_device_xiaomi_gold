@@ -1,0 +1,44 @@
+From f77dd929bbc3c5e7c78e3314ff6d3b36ebdb44b7 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Wed, 16 Dec 2026 18:25:24 +0800
+Subject: [PATCH 05/11] CutoutProgressSettings: Set default ring gap to 700 and
+ offset to 2.0dp
+
+Lower the default cutout ring gap to 0.7 (700) and default the vertical ring offset to 2.0dp for punch-hole alignment.
+---
+ .../systemui/cutoutprogress/CutoutProgressSettings.java      | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java b/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
+index d1c636afd..16e5fbc83 100644
+--- a/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
++++ b/packages/SystemUI/src/com/android/systemui/cutoutprogress/CutoutProgressSettings.java
+@@ -144,7 +144,7 @@ public final class CutoutProgressSettings {
+     private static final int DEF_ERROR_COLOR = 0xFFF44336;
+     private static final int DEF_FINISH_FLASH_COLOR = Color.WHITE;
+     private static final float DEF_STROKE_DP = 2.0f;
+-    private static final float DEF_RING_GAP = 1.0f;
++    private static final float DEF_RING_GAP = 0.7f;
+     private static final int DEF_OPACITY = 90;
+     private static final boolean DEF_CLOCKWISE = true;
+     private static final int DEF_FINISH_STYLE = 0;
+@@ -155,6 +155,7 @@ public final class CutoutProgressSettings {
+     private static final boolean DEF_PATH_MODE = false;
+     private static final float DEF_RING_SCALE = 1.0f;
+     private static final float DEF_RING_OFFSET = 0.0f;
++    private static final float DEF_RING_OFFSET_Y = 2.0f;
+     private static final boolean DEF_BG_RING_ENABLED = true;
+     private static final int DEF_BG_RING_COLOR = 0xFF808080;
+     private static final int DEF_BG_RING_OPACITY = 30;
+@@ -309,7 +310,7 @@ public final class CutoutProgressSettings {
+     }
+ 
+     public float getRingOffsetYDp() {
+-        return getInt(KEY_RING_OFFSET_Y_DP10, (int)(DEF_RING_OFFSET * 10)) / 10f;
++        return getInt(KEY_RING_OFFSET_Y_DP10, (int)(DEF_RING_OFFSET_Y * 10)) / 10f;
+     }
+ 
+     public boolean isBgRingEnabled() {
+-- 
+2.47.3
+

@@ -1,0 +1,26 @@
+From 05cd87b119307bc8c37774cbb375ca0aa23095b3 Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 18:19:53 +0800
+Subject: [PATCH 2/7] Personalizations: Remove X-Reality Engine and Triluminous
+ options
+
+Remove unsupported X-Reality Engine and Triluminous Pro display mode entries from custom_arrays.xml.
+---
+ res/values/custom_arrays.xml | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/res/values/custom_arrays.xml b/res/values/custom_arrays.xml
+index caab14c..32a0601 100644
+--- a/res/values/custom_arrays.xml
++++ b/res/values/custom_arrays.xml
+@@ -2327,7 +2327,6 @@
+     
+     <string-array name="display_engine_mode_entries">
+         <item>@string/display_engine_default</item>
+-        <item>@string/triluminous_display_mode_title</item>
+         <item>@string/vivid_engine_mode_title</item>
+         <item>@string/x_reality_engine_mode_title</item>
+     </string-array>
+-- 
+2.47.3
+

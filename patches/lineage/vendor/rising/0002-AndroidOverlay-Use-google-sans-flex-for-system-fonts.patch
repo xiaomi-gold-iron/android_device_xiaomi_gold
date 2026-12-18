@@ -1,0 +1,32 @@
+From 95a5e1c68bddd052f810d450b817330440a4a748 Mon Sep 17 00:00:00 2001
+From: ayusc <ayuschatterjee2003@gmail.com>
+Date: Fri, 18 Dec 2026 01:42:59 +0800
+Subject: [PATCH] AndroidOverlay: Use google-sans-flex for system fonts
+
+Switch AndroidOverlay body and headline font families from google-sans / google-sans-text to google-sans-flex / google-sans-flex-medium to avoid the oversized vertical metrics in the updated GoogleSans-Regular variable font.
+---
+ overlays/AndroidOverlay/res/values/config.xml | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/overlays/AndroidOverlay/res/values/config.xml b/overlays/AndroidOverlay/res/values/config.xml
+index 8b960f1..5b04daf 100644
+--- a/overlays/AndroidOverlay/res/values/config.xml
++++ b/overlays/AndroidOverlay/res/values/config.xml
+@@ -1,10 +1,10 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <string name="config_bodyFontFamily">google-sans-text</string>
+-    <string name="config_bodyFontFamilyMedium">google-sans-text-medium</string>
++    <string name="config_bodyFontFamily">google-sans-flex</string>
++    <string name="config_bodyFontFamilyMedium">google-sans-flex-medium</string>
+     <string name="config_clockFontFamily">google-sans-clock</string>
+-    <string name="config_headlineFontFamily">google-sans</string>
+-    <string name="config_headlineFontFamilyMedium">google-sans-medium</string>
++    <string name="config_headlineFontFamily">google-sans-flex</string>
++    <string name="config_headlineFontFamilyMedium">google-sans-flex-medium</string>
+     <string name="config_headlineFontFeatureSettings">ss03</string>
+     <!-- The list of components which should be automatically disabled for all devices. -->
+ 
+-- 
+2.47.3
+

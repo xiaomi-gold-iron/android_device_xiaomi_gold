@@ -1,7 +1,7 @@
-From 9fb4250e0ebffec16b06227f06796ccac7237c5d Mon Sep 17 00:00:00 2001
+From f641655083c73f0a2ea469803f7d9cd4dc8caba6 Mon Sep 17 00:00:00 2001
 From: ayusc <ayuschatterjee2003@gmail.com>
 Date: Sat, 28 Nov 2026 06:32:53 +0000
-Subject: [PATCH 09/13] DisplayModeDirector: Prioritize low zone anti-flicker
+Subject: [PATCH 06/11] DisplayModeDirector: Prioritize low zone anti-flicker
  refresh rate votes
 
 ---
@@ -92,5 +92,5 @@ index f170eedc4..4bf48ef1c 100644
      // Force display to [0, 60HZ] if skin temperature is at or above CRITICAL.
      int PRIORITY_SKIN_TEMPERATURE = 22;
 -- 
-2.43.0
+2.47.3
 

@@ -1,0 +1,40 @@
+From d5b2b86a361673643a04ba38d8df318f84c86dcf Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 18:19:54 +0800
+Subject: [PATCH 4/7] Personalizations: Set cutout ring gap to 700 and vertical
+ offset to 20
+
+Lower cutout_progress_ring_gap_x1000 minimum and default to 700 and set cutout_progress_ring_offset_y_dp10 default to 20.
+---
+ res/xml/cutout_progress_settings.xml | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/res/xml/cutout_progress_settings.xml b/res/xml/cutout_progress_settings.xml
+index e0ff9e5..c805762 100644
+--- a/res/xml/cutout_progress_settings.xml
++++ b/res/xml/cutout_progress_settings.xml
+@@ -80,10 +80,10 @@
+         android:key="cutout_progress_ring_gap_x1000"
+         android:title="@string/cutout_progress_ring_gap_title"
+         android:max="2000"
+-        settings:min="1000"
++        settings:min="700"
+         settings:interval="10"
+         settings:units=" (×0.001)"
+-        android:defaultValue="1160"
++        android:defaultValue="700"
+         android:dependency="cutout_progress_enabled" />
+ 
+     <PreferenceCategory
+@@ -347,7 +347,7 @@
+             settings:min="-200"
+             settings:interval="5"
+             settings:units=" (×0.1 dp)"
+-            android:defaultValue="0" />
++            android:defaultValue="20" />
+ 
+     </PreferenceCategory>
+ 
+-- 
+2.47.3
+

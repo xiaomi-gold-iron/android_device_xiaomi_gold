@@ -30,7 +30,7 @@ while IFS= read -r patch; do
     elif "${git[@]}" apply --check --reverse "$patch" 2>/dev/null; then
         echo "already in the sources, delete $rel: $project: $subject"
         skipped=$((skipped + 1))
-    elif "${git[@]}" am --quiet --3way "$patch"; then
+    elif "${git[@]}" am --quiet --3way --keep-cr "$patch"; then
         echo "applied: $project: $subject"
         applied=$((applied + 1))
     else

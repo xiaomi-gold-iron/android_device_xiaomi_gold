@@ -1,8 +1,9 @@
-From b213cc7bf2da0803d3f61997650d517502d66daa Mon Sep 17 00:00:00 2001
-From: ayusc <ayuschatterjee2003@gmail.com>
-Date: Mon, 9 Nov 2026 19:49:52 +0000
+From e0f474f8255e4100c7e07d2acf3ae005698e224a Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 18:19:52 +0800
 Subject: [PATCH] sepolicy: Drop adbroot domain and service rules
 
+Remove adbroot SELinux domain, service, and file_contexts rules so userdebug builds do not expose adbroot.
 ---
  common/private/adbd.te          |  2 --
  common/private/adbroot.te       | 17 -----------------
@@ -12,6 +13,7 @@ Subject: [PATCH] sepolicy: Drop adbroot domain and service rules
  common/private/service_contexts |  2 +-
  common/private/system_server.te |  2 +-
  7 files changed, 6 insertions(+), 25 deletions(-)
+ delete mode 100644 common/private/adbroot.te
 
 diff --git a/common/private/adbd.te b/common/private/adbd.te
 index e5ef587..e69de29 100644
@@ -21,9 +23,10 @@ index e5ef587..e69de29 100644
 -allow adbd adbroot:binder call;
 -allow adbd adbroot_service:service_manager find;
 diff --git a/common/private/adbroot.te b/common/private/adbroot.te
-index 828ce90..e69de29 100644
+deleted file mode 100644
+index 828ce90..0000000
 --- a/common/private/adbroot.te
-+++ b/common/private/adbroot.te
++++ /dev/null
 @@ -1,17 +0,0 @@
 -type adbroot, domain, coredomain;
 -type adbroot_exec, exec_type, file_type, system_file_type;
@@ -54,7 +57,7 @@ index 833ab6c..a3fe8f3 100644
  
  # Pocket judge
 diff --git a/common/private/file_contexts b/common/private/file_contexts
-index d3e2bc4..1027c95 100644
+index 37a2679..a6ec990 100644
 --- a/common/private/file_contexts
 +++ b/common/private/file_contexts
 @@ -13,8 +13,8 @@
@@ -69,20 +72,20 @@ index d3e2bc4..1027c95 100644
  # Bash
  /(system_ext|system/system_ext)/bin/bash          u:object_r:shell_exec:s0
 diff --git a/common/private/service.te b/common/private/service.te
-index ca2990d..627a9f7 100644
+index 10e6187..4d4b88d 100644
 --- a/common/private/service.te
 +++ b/common/private/service.te
 @@ -1,4 +1,4 @@
 -type adbroot_service,                   service_manager_type;
 +# type adbroot_service,                   service_manager_type;
+ type app_lock_service, system_api_service, system_server_service, service_manager_type;
  type ax_sandbox_service, system_api_service, system_server_service, service_manager_type;
- type lineage_hardware_service, system_api_service, system_server_service, service_manager_type;
- type lineage_health_interface_service, system_api_service, system_server_service, service_manager_type;
+ type lineage_accessories_service, system_api_service, system_server_service, service_manager_type;
 diff --git a/common/private/service_contexts b/common/private/service_contexts
-index 96e7bfa..324fdc7 100644
+index d9847d2..9aa457e 100644
 --- a/common/private/service_contexts
 +++ b/common/private/service_contexts
-@@ -6,7 +6,7 @@ lineagesensitivephone                     u:object_r:lineage_sensitive_phone_num
+@@ -7,7 +7,7 @@ lineagesensitivephone                     u:object_r:lineage_sensitive_phone_num
  lineagetrust                              u:object_r:lineage_trust_service:s0
  profile                                   u:object_r:lineage_profile_service:s0
  
@@ -92,7 +95,7 @@ index 96e7bfa..324fdc7 100644
  pocket                                    u:object_r:pocket_service:s0
  
 diff --git a/common/private/system_server.te b/common/private/system_server.te
-index 0200129..071be37 100644
+index 0e754d1..92fdf77 100644
 --- a/common/private/system_server.te
 +++ b/common/private/system_server.te
 @@ -1,6 +1,6 @@
@@ -104,5 +107,5 @@ index 0200129..071be37 100644
  add_service(system_server, ax_sandbox_service);
  
 -- 
-2.43.0
+2.47.3
 

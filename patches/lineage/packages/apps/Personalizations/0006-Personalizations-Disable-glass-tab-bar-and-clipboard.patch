@@ -1,0 +1,36 @@
+From 1d321361358f44fe825d7bd19c5c5fbaeb4d6f15 Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 18:19:54 +0800
+Subject: [PATCH 6/7] Personalizations: Disable glass tab bar and
+ clipboard-only screenshot by default
+
+Set defaultValue to false for penguin_glass_tab_bars and screenshot_clipboard_only in rising_settings_extras.xml.
+---
+ res/xml/rising_settings_extras.xml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/res/xml/rising_settings_extras.xml b/res/xml/rising_settings_extras.xml
+index d2093ae..264f80f 100644
+--- a/res/xml/rising_settings_extras.xml
++++ b/res/xml/rising_settings_extras.xml
+@@ -25,7 +25,7 @@
+             android:key="penguin_glass_tab_bars"
+             android:title="@string/penguin_glass_tab_bars_title"
+             android:summary="@string/penguin_glass_tab_bars_summary"
+-            android:defaultValue="true"
++            android:defaultValue="false"
+             app:position="top" />
+ 
+         <!-- Dialog and toast blur -->
+@@ -68,7 +68,7 @@
+             android:key="screenshot_clipboard_only"
+             android:title="@string/screenshot_clipboard_only_title"
+             android:summary="@string/screenshot_clipboard_only_summary"
+-            android:defaultValue="true" />
++            android:defaultValue="false" />
+ 
+         <!-- Gaming mode -->
+         <com.android.settings.preferences.ui.AdaptivePreference
+-- 
+2.47.3
+

@@ -1,7 +1,7 @@
-From 9e9210f12c2f8186525229dec0922b661155efbd Mon Sep 17 00:00:00 2001
+From d8502cd34f74800fe86d2f5c9a3584f6c5463d11 Mon Sep 17 00:00:00 2001
 From: ayusc <ayuschatterjee2003@gmail.com>
 Date: Sat, 28 Nov 2026 11:17:29 +0000
-Subject: [PATCH 11/13] ComputerEngine: Prevent orphan task and permission
+Subject: [PATCH 07/11] ComputerEngine: Prevent orphan task and permission
  visibility discrepancies
 
 - Expose isRomPackage and sanitizeRomPackageName in AppsFilterBase
@@ -13,7 +13,7 @@ Subject: [PATCH 11/13] ComputerEngine: Prevent orphan task and permission
  2 files changed, 37 insertions(+), 7 deletions(-)
 
 diff --git a/services/core/java/com/android/server/pm/AppsFilterBase.java b/services/core/java/com/android/server/pm/AppsFilterBase.java
-index 02e7af441..cc9ce02fe 100644
+index b59c28f15..e1612302c 100644
 --- a/services/core/java/com/android/server/pm/AppsFilterBase.java
 +++ b/services/core/java/com/android/server/pm/AppsFilterBase.java
 @@ -384,7 +384,7 @@ public abstract class AppsFilterBase implements AppsFilterSnapshot {
@@ -25,7 +25,7 @@ index 02e7af441..cc9ce02fe 100644
          return packageName.startsWith("org.lineageos.")
                  || packageName.startsWith("com.libremobileos.")
                  || packageName.startsWith("com.crdroid.")
-@@ -397,6 +397,22 @@ public abstract class AppsFilterBase implements AppsFilterSnapshot {
+@@ -399,6 +399,22 @@ public abstract class AppsFilterBase implements AppsFilterSnapshot {
                  || packageName.startsWith("org.protonaosp.");
      }
  
@@ -49,10 +49,10 @@ index 02e7af441..cc9ce02fe 100644
              @Nullable String targetPackageName) {
          if (!isHiddenPackage(targetPackageName)) {
 diff --git a/services/core/java/com/android/server/pm/ComputerEngine.java b/services/core/java/com/android/server/pm/ComputerEngine.java
-index e6c25d8db..cd35047ac 100644
+index 4a1305ca8..de307fc53 100644
 --- a/services/core/java/com/android/server/pm/ComputerEngine.java
 +++ b/services/core/java/com/android/server/pm/ComputerEngine.java
-@@ -2307,17 +2307,23 @@ public class ComputerEngine implements Computer {
+@@ -2303,17 +2303,23 @@ public class ComputerEngine implements Computer {
              int i = 0;
              for (int index = 0; index < n; index++) {
                  final PackageStateInternal ps = packageStates.valueAt(index);
@@ -82,7 +82,7 @@ index e6c25d8db..cd35047ac 100644
              }
          }
          return null;
-@@ -3005,6 +3011,14 @@ public class ComputerEngine implements Computer {
+@@ -3001,6 +3007,14 @@ public class ComputerEngine implements Computer {
  
      // NOTE: Can't remove without a major refactor. Keep around for now.
      public final int checkUidPermission(String permName, int uid) {
@@ -98,5 +98,5 @@ index e6c25d8db..cd35047ac 100644
      }
  
 -- 
-2.43.0
+2.47.3
 
