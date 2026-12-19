@@ -8,6 +8,7 @@
 /vendor/lib(64)?/libmml\.so u:object_r:same_process_hal_file:s0
 /vendor/lib(64)?/libpq_sec\.so u:object_r:same_process_hal_file:s0
 /vendor/lib(64)?/libmialgo.*\.so u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libcom\.xiaomi\.pluginutils\.so u:object_r:same_process_hal_file:s0
 
 # Camera calibration and runtime data.
 /data/vendor/camera(/.*)? u:object_r:gold_camera_data_file:s0
