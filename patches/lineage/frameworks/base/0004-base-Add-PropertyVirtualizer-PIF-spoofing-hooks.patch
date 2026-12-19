@@ -3,7 +3,7 @@ From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
 Date: Wed, 16 Dec 2026 18:22:44 +0800
 Subject: [PATCH] base: Add dynamic PropertyVirtualizer PIF spoofing hooks
 
-Install native property_virtualizer hooks in Zygote and Java Build property virtualization in ActivityThread backed by runtime sys.pif.* properties with built-in Pixel 10 fallback (no on-disk files). Also support spoofVendingBuild and spoofVendingSdk for Play Store.
+Install native property_virtualizer hooks in Zygote and Java Build property virtualization in ActivityThread backed by runtime sys.pif.* properties with built-in Pixel 7 fallback (no on-disk files). Also support spoofVendingBuild and spoofVendingSdk for Play Store.
 ---
  core/java/android/app/ActivityThread.java   |  97 ++++
  core/jni/Android.bp                         |   2 +
@@ -45,15 +45,15 @@ index d0a5fae2c..6ce9ac9c9 100644
 +            if (!sysFp.isEmpty()) {
 +                map.put("FINGERPRINT", sysFp);
 +                map.put("MANUFACTURER", android.os.SystemProperties.get("sys.pif.manufacturer", "Google"));
-+                map.put("MODEL", android.os.SystemProperties.get("sys.pif.model", "Pixel 10"));
++                map.put("MODEL", android.os.SystemProperties.get("sys.pif.model", "Pixel 7"));
 +                map.put("SECURITY_PATCH", android.os.SystemProperties.get("sys.pif.security_patch", "2026-12-05"));
-+                map.put("DEVICE_INITIAL_SDK_INT", android.os.SystemProperties.get("sys.pif.initial_sdk", "36"));
++                map.put("DEVICE_INITIAL_SDK_INT", android.os.SystemProperties.get("sys.pif.initial_sdk", "33"));
 +            } else {
-+                map.put("FINGERPRINT", "google/frankel_beta/frankel:CANARY/ZP11.261120.006/17159518:user/release-keys");
++                map.put("FINGERPRINT", "google/panther_beta/panther:CANARY/ZP11.261120.006/17159518:user/release-keys");
 +                map.put("MANUFACTURER", "Google");
-+                map.put("MODEL", "Pixel 10");
++                map.put("MODEL", "Pixel 7");
 +                map.put("SECURITY_PATCH", "2026-12-05");
-+                map.put("DEVICE_INITIAL_SDK_INT", "36");
++                map.put("DEVICE_INITIAL_SDK_INT", "33");
 +            }
 +            map.put("spoofBuild", android.os.SystemProperties.get("sys.pif.spoof_build", "true"));
 +            map.put("spoofVendingBuild", android.os.SystemProperties.get("sys.pif.spoof_vending_build", "true"));
@@ -490,18 +490,18 @@ index 000000000..aecdea71f
 +            std::string mfg = getSysProp("sys.pif.manufacturer");
 +            content += "MANUFACTURER=" + (mfg.empty() ? std::string("Google") : mfg) + "\n";
 +            std::string mdl = getSysProp("sys.pif.model");
-+            content += "MODEL=" + (mdl.empty() ? std::string("Pixel 10") : mdl) + "\n";
++            content += "MODEL=" + (mdl.empty() ? std::string("Pixel 7") : mdl) + "\n";
 +            std::string sp = getSysProp("sys.pif.security_patch");
 +            content += "SECURITY_PATCH=" + (sp.empty() ? std::string("2026-12-05") : sp) + "\n";
 +            std::string sdk = getSysProp("sys.pif.initial_sdk");
-+            content += "DEVICE_INITIAL_SDK_INT=" + (sdk.empty() ? std::string("36") : sdk) + "\n";
++            content += "DEVICE_INITIAL_SDK_INT=" + (sdk.empty() ? std::string("33") : sdk) + "\n";
 +        } else {
 +            content =
-+                "FINGERPRINT=google/frankel_beta/frankel:CANARY/ZP11.261120.006/17159518:user/release-keys\n"
++                "FINGERPRINT=google/panther_beta/panther:CANARY/ZP11.261120.006/17159518:user/release-keys\n"
 +                "MANUFACTURER=Google\n"
-+                "MODEL=Pixel 10\n"
++                "MODEL=Pixel 7\n"
 +                "SECURITY_PATCH=2026-12-05\n"
-+                "DEVICE_INITIAL_SDK_INT=36\n";
++                "DEVICE_INITIAL_SDK_INT=33\n";
 +        }
 +        std::string sb = getSysProp("sys.pif.spoof_build");
 +        std::string spf = getSysProp("sys.pif.spoof_props");
