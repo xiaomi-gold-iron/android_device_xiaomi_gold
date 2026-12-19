@@ -4,21 +4,21 @@ Device tree for RisingOS Revived (Android 17). It is checked out at `device/xiao
 
 | | |
 | --- | --- |
-| Releases, what works, tested models | [risingos-gold](https://github.com/ayusc/risingos-gold#readme) |
-| Known issues, what is untested or not done | [GitHub Issues](https://github.com/ayusc/risingos-gold/issues) |
-| How to build | [local_manifests](https://github.com/ayusc/local_manifests/tree/seventeen#readme) |
-| Kernel and modules | Prebuilt from [android_kernel_xiaomi_gold_manifest](https://github.com/Star-caorui/android_kernel_xiaomi_gold_manifest#readme) |
-| Proprietary files | [android_vendor_xiaomi_gold](https://github.com/ayusc/android_vendor_xiaomi_gold/tree/seventeen#readme) |
+| Releases, what works, tested models | [risingos-gold](https://github.com/xiaomi-gold-iron/risingos-gold#readme) |
+| Known issues, what is untested or not done | [GitHub Issues](https://github.com/xiaomi-gold-iron/risingos-gold/issues) |
+| How to build | [local_manifests](https://github.com/xiaomi-gold-iron/local_manifests/tree/seventeen#readme) |
+| Kernel and modules | Prebuilt from [android_kernel_xiaomi_gold](https://github.com/Star-caorui/android_kernel_xiaomi_gold)'s `release` branch at `device/xiaomi/gold-kernel` |
+| Proprietary files | [android_vendor_xiaomi_gold](https://github.com/xiaomi-gold-iron/android_vendor_xiaomi_gold/tree/seventeen#readme) |
 
 ## Origin
 
-Forked from [Dhterech's tree](https://github.com/Dhterech/android_device_xiaomi_gold) at `6c5bdc8` and maintained on its own since: [our commits](https://github.com/ayusc/android_device_xiaomi_gold/compare/6c5bdc8...seventeen).
+Forked from [Dhterech's tree](https://github.com/Dhterech/android_device_xiaomi_gold) at `6c5bdc8` and maintained on its own since: [our commits](https://github.com/xiaomi-gold-iron/android_device_xiaomi_gold/compare/6c5bdc8...seventeen).
 
 ## Scripts
 
 | Script | What it fills |
 | --- | --- |
-| `extract-files.py` | `vendor/xiaomi/gold`, kept as [android_vendor_xiaomi_gold](https://github.com/ayusc/android_vendor_xiaomi_gold/tree/seventeen#regenerating), from the stock package |
+| `extract-files.py` | `vendor/xiaomi/gold`, kept as [android_vendor_xiaomi_gold](https://github.com/xiaomi-gold-iron/android_vendor_xiaomi_gold/tree/seventeen#regenerating), from the stock package |
 | `patches/apply.sh lineage` | Commits that ROM's platform patches below onto the synced projects; run it after every `repo sync`. A patch that is already in the sources is skipped and named, and one that does not apply stops it |
 
 ## Platform patches
@@ -29,7 +29,7 @@ Forked from [Dhterech's tree](https://github.com/Dhterech/android_device_xiaomi_
 | --- | --- |
 | `bionic`, `system/sepolicy` | Shield custom ROM artifacts for untrusted apps while protecting `app_zygote` and hardening `su` transitions |
 | `frameworks/base`, `packages/apps/Personalizations` | Cutout progress ring & Dynamic Island positioning/sizing/sync fixes, anti-flicker refresh rate zones, secondary seed theming, and battery/radio stats fixes |
-| `packages/apps/Updater` | Separate GAPPS/Vanilla OTA JSON feeds and changelog URL on `ayusc/risingos-gold` |
+| `packages/apps/Updater` | Separate GAPPS/Vanilla OTA JSON feeds and changelog URL on `xiaomi-gold-iron/risingos-gold` |
 | `hardware/mediatek`, `packages/modules/Bluetooth`, `external/setupcompat` | MediaTek 64-bit PowerOffAlarm & boot header fixes, SW codec A2DP fix, and missing partner provider lookup fix |
 | `system/core`, `system/fs/fs_mgr` | Allow `kaeru`-patched bootloaders (`fastbootd` lock status and AVB checks) |
 | `vendor/lineage`, `vendor/rising`, `vendor/pixel-style`, `vendor/google/apps/SettingsGoogle` | Overlay/addon.d cleanups, avatar picker target fixes, and fastboot script packaging |
