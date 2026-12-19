@@ -1,14 +1,14 @@
 #!/system/bin/sh
 #
-# One-shot per-boot Play Integrity fingerprint fetcher for Pixel 10 (frankel_beta).
+# One-shot per-boot Play Integrity fingerprint fetcher for Pixel 7 (panther_beta).
 # Stores the fetched values purely in runtime system properties (no files written).
 #
 
-MODEL="Pixel 10"
-PRODUCT="frankel_beta"
-DEVICE="frankel"
+MODEL="Pixel 7"
+PRODUCT="panther_beta"
+DEVICE="panther"
 MANUFACTURER="Google"
-INITIAL_SDK="36"
+INITIAL_SDK="33"
 
 log_msg() {
     /system/bin/log -t PIFUpdater -p i "$1"
@@ -41,7 +41,7 @@ for wait_s in 0 3 5 8 10 15 20 25; do
 done
 
 if [ "$NET_READY" -ne 1 ]; then
-    log_msg "No internet connectivity after boot wait; keeping built-in Pixel 10 fallback"
+    log_msg "No internet connectivity after boot wait; keeping built-in Pixel 7 fallback"
     exit 0
 fi
 
@@ -57,7 +57,7 @@ if [ -z "$FLASH_KEY" ]; then
     exit 0
 fi
 
-# Fetch latest Pixel 10 Canary build block purely in memory
+# Fetch latest Pixel 7 Canary build block purely in memory
 CANARY_BLOCK="$(curl --connect-timeout 10 --max-time 25 -fsSL -H 'Referer: https://flash.android.com' \
     "https://content-flashstation-pa.googleapis.com/v1/builds?product=$PRODUCT&key=$FLASH_KEY" 2>/dev/null \
     | toybox tac \
@@ -69,14 +69,14 @@ CANARY_ID="$(printf '%s\n' "$CANARY_BLOCK" | grep '"id"' | head -n 1 \
     | sed -e 's;.*canary-\(.*\)".*;\1;' -e 's;^\(.\{4\}\);\1-;')"
 
 if [ -z "$ID" ] || [ -z "$INCREMENTAL" ]; then
-    log_err "Failed to fetch valid Pixel 10 Canary build info; keeping built-in fallback"
+    log_err "Failed to fetch valid Pixel 7 Canary build info; keeping built-in fallback"
     exit 0
 fi
 
 FINGERPRINT="google/$PRODUCT/$DEVICE:CANARY/$ID/$INCREMENTAL:user/release-keys"
 
 # Validate format and Android system property max length (<92 chars)
-if ! printf '%s' "$FINGERPRINT" | grep -qE '^google/frankel_beta/frankel:CANARY/[A-Za-z0-9._-]+/[0-9]+:user/release-keys$' \
+if ! printf '%s' "$FINGERPRINT" | grep -qE '^google/panther_beta/panther:CANARY/[A-Za-z0-9._-]+/[0-9]+:user/release-keys$' \
     || [ "${#FINGERPRINT}" -ge 92 ]; then
     log_err "Fetched invalid or oversized fingerprint: $FINGERPRINT"
     exit 0
