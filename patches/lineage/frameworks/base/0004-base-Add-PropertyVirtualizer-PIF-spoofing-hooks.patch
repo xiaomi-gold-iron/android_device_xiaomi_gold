@@ -40,6 +40,14 @@ index d0a5fae2c..6ce9ac9c9 100644
 +
 +    private static void applyPifBuildSpoof(String processName) {
 +        try {
++            if ("1".equals(android.os.SystemProperties.get("persist.sys.pif.disable", "0"))) {
++                return;
++            }
++            String roFp = android.os.SystemProperties.get("ro.build.fingerprint", "");
++            if (!roFp.isEmpty() && !roFp.equals(android.os.Build.FINGERPRINT)) {
++                android.util.Log.i("PIF", "External Build.FINGERPRINT detected; skipping built-in Java spoof for " + processName);
++                return;
++            }
 +            java.util.Map<String, String> map = new java.util.HashMap<>();
 +            String sysFp = android.os.SystemProperties.get("sys.pif.fingerprint", "");
 +            if (!sysFp.isEmpty()) {
@@ -483,6 +491,9 @@ index 000000000..aecdea71f
 +    }
 +
 +    Config loadConfigFromSystemProperties() {
++        if (getSysProp("persist.sys.pif.disable") == "1") {
++            return parseConfig("spoofBuild=false\nspoofProps=false\nspoofProvider=false\nspoofSignature=false\nspoofVendingBuild=false\nspoofVendingSdk=false\nDEBUG=false\n");
++        }
 +        std::string content;
 +        std::string fp = getSysProp("sys.pif.fingerprint");
 +        if (!fp.empty()) {
