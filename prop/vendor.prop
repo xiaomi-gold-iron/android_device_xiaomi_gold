@@ -48,6 +48,8 @@ vendor.camera.mdp.cz.enable=1
 vendor.camera.mdp.dre.enable=1
 vendor.camera.mdp.hfg.enable=1
 vendor.mtk.camera.app.fd.video=1
+# Bypass unshipped AlgoEngine post-process plugins so captures complete without 30s timeout
+persist.vendor.algoengine.disablemask=1
 
 # ConsumerIR
 ro.hardware.consumerir=common

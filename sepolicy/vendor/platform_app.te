@@ -1,0 +1,5 @@
+# Allow MiuiCamera to read the AlgoEngine plugin disable mask property
+get_prop(platform_app, vendor_gold_algoengine_prop)
+get_prop(platform_app_36, vendor_gold_algoengine_prop)
+get_prop(priv_app, vendor_gold_algoengine_prop)
+get_prop(priv_app_36, vendor_gold_algoengine_prop)

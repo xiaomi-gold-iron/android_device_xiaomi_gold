@@ -1,9 +1,13 @@
 # Allow platform/priv camera apps (e.g. MiuiCamera) to read gold camera and marketname props
 get_prop(platform_app, system_gold_camera_config_prop)
 get_prop(platform_app, system_gold_marketname_prop)
+get_prop(platform_app, system_gold_audio_config_prop)
 get_prop(platform_app_36, system_gold_camera_config_prop)
 get_prop(platform_app_36, system_gold_marketname_prop)
+get_prop(platform_app_36, system_gold_audio_config_prop)
 get_prop(priv_app, system_gold_camera_config_prop)
 get_prop(priv_app, system_gold_marketname_prop)
+get_prop(priv_app, system_gold_audio_config_prop)
 get_prop(priv_app_36, system_gold_camera_config_prop)
 get_prop(priv_app_36, system_gold_marketname_prop)
+get_prop(priv_app_36, system_gold_audio_config_prop)

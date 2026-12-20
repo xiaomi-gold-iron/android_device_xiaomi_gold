@@ -4,3 +4,4 @@ libmialgoengine2.so
 libmialgo_ai_vision.so
 libmialgo_sd.so
 libmialgo_utils.so
+libneuron_adapter_mgvi.so
