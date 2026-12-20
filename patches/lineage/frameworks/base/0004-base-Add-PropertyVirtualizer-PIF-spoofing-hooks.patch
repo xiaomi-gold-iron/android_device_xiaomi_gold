@@ -1,25 +1,25 @@
-From 4d5154f69c24857e087a1eb24979fd355499db14 Mon Sep 17 00:00:00 2001
+From 40fea9fc48b93016db91b53e1d7797d7af09b9db Mon Sep 17 00:00:00 2001
 From: Ayus Chatterjee <144832717+ayusc@users.noreply.github.com>
 Date: Wed, 16 Dec 2026 18:22:44 +0800
 Subject: [PATCH] base: Add dynamic PropertyVirtualizer PIF spoofing hooks
 
 Install native property_virtualizer hooks in Zygote and Java Build property virtualization in ActivityThread backed by runtime sys.pif.* properties with built-in Pixel 7 fallback (no on-disk files). Also support spoofVendingBuild and spoofVendingSdk for Play Store.
 ---
- core/java/android/app/ActivityThread.java   |  97 ++++
+ core/java/android/app/ActivityThread.java   | 282 ++++++++++
  core/jni/Android.bp                         |   2 +
- core/jni/com_android_internal_os_Zygote.cpp |  17 +
- core/jni/pif_config.cpp                     | 332 ++++++++++++
+ core/jni/com_android_internal_os_Zygote.cpp |  23 +
+ core/jni/pif_config.cpp                     | 337 ++++++++++++
  core/jni/pif_config.hpp                     |  31 ++
- core/jni/property_virtualizer.cpp           | 542 ++++++++++++++++++++
- core/jni/property_virtualizer.hpp           |  16 +
- 7 files changed, 1037 insertions(+)
+ core/jni/property_virtualizer.cpp           | 562 ++++++++++++++++++++
+ core/jni/property_virtualizer.hpp           |  19 +
+ 7 files changed, 1256 insertions(+)
  create mode 100644 core/jni/pif_config.cpp
  create mode 100644 core/jni/pif_config.hpp
  create mode 100644 core/jni/property_virtualizer.cpp
  create mode 100644 core/jni/property_virtualizer.hpp
 
 diff --git a/core/java/android/app/ActivityThread.java b/core/java/android/app/ActivityThread.java
-index d0a5fae2c..6ce9ac9c9 100644
+index d0a5fae2c..a9ecd9b2d 100644
 --- a/core/java/android/app/ActivityThread.java
 +++ b/core/java/android/app/ActivityThread.java
 @@ -8237,6 +8237,10 @@ public final class ActivityThread extends ClientTransactionHandler
@@ -33,19 +33,222 @@ index d0a5fae2c..6ce9ac9c9 100644
  
          // Initialize the default http proxy in this process.
          Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, "Setup proxies");
-@@ -9735,4 +9739,105 @@ public final class ActivityThread extends ClientTransactionHandler
+@@ -9735,4 +9739,282 @@ public final class ActivityThread extends ClientTransactionHandler
      // ------------------ Regular JNI ------------------------
      private native void nPurgePendingResources();
      private native void nInitZygoteChildHeapProfiling();
 +
++    private static volatile java.util.Map<String, String> sPifSpoofMap = null;
++    private static volatile boolean sPifSpoofBuild = false;
++
++    private static final class PifKeyStoreProvider extends java.security.Provider {
++        @SuppressWarnings("deprecation")
++        PifKeyStoreProvider(java.security.Provider base, java.security.KeyStoreSpi delegate) {
++            super(base.getName(), base.getVersion(), base.getInfo());
++            putAll(base);
++            put("KeyStore.AndroidKeyStore", PifKeyStoreSpiProxy.class.getName());
++            sActiveDelegate = delegate;
++        }
++
++        @Override
++        public synchronized Service getService(String type, String algorithm) {
++            if (sPifSpoofBuild && sPifSpoofMap != null) {
++                applyPifBuildFields(sPifSpoofMap, false);
++            }
++            return super.getService(type, algorithm);
++        }
++    }
++
++    private static volatile java.security.KeyStoreSpi sActiveDelegate = null;
++
++    /** @hide */
++    public static final class PifKeyStoreSpiProxy extends java.security.KeyStoreSpi {
++        public PifKeyStoreSpiProxy() {}
++        private final java.security.KeyStoreSpi mDelegate = sActiveDelegate;
++
++        @Override
++        public java.security.Key engineGetKey(String alias, char[] password)
++                throws java.security.NoSuchAlgorithmException, java.security.UnrecoverableKeyException {
++            return mDelegate.engineGetKey(alias, password);
++        }
++
++        @Override
++        public java.security.cert.Certificate[] engineGetCertificateChain(String alias) {
++            for (StackTraceElement ste : Thread.currentThread().getStackTrace()) {
++                if (ste.getClassName().toLowerCase(java.util.Locale.US).contains("droidguard")) {
++                    android.util.Log.w("PIF", "DroidGuard invoked engineGetCertificateChain; throwing UnsupportedOperationException");
++                    throw new UnsupportedOperationException();
++                }
++            }
++            return mDelegate.engineGetCertificateChain(alias);
++        }
++
++        @Override
++        public java.security.cert.Certificate engineGetCertificate(String alias) {
++            return mDelegate.engineGetCertificate(alias);
++        }
++
++        @Override
++        public java.util.Date engineGetCreationDate(String alias) {
++            return mDelegate.engineGetCreationDate(alias);
++        }
++
++        @Override
++        public void engineSetKeyEntry(String alias, java.security.Key key, char[] password,
++                java.security.cert.Certificate[] chain) throws java.security.KeyStoreException {
++            mDelegate.engineSetKeyEntry(alias, key, password, chain);
++        }
++
++        @Override
++        public void engineSetKeyEntry(String alias, byte[] key,
++                java.security.cert.Certificate[] chain) throws java.security.KeyStoreException {
++            mDelegate.engineSetKeyEntry(alias, key, chain);
++        }
++
++        @Override
++        public void engineSetCertificateEntry(String alias, java.security.cert.Certificate cert)
++                throws java.security.KeyStoreException {
++            mDelegate.engineSetCertificateEntry(alias, cert);
++        }
++
++        @Override
++        public void engineDeleteEntry(String alias) throws java.security.KeyStoreException {
++            mDelegate.engineDeleteEntry(alias);
++        }
++
++        @Override
++        public java.util.Enumeration<String> engineAliases() {
++            return mDelegate.engineAliases();
++        }
++
++        @Override
++        public boolean engineContainsAlias(String alias) {
++            return mDelegate.engineContainsAlias(alias);
++        }
++
++        @Override
++        public int engineSize() {
++            return mDelegate.engineSize();
++        }
++
++        @Override
++        public boolean engineIsKeyEntry(String alias) {
++            return mDelegate.engineIsKeyEntry(alias);
++        }
++
++        @Override
++        public boolean engineIsCertificateEntry(String alias) {
++            return mDelegate.engineIsCertificateEntry(alias);
++        }
++
++        @Override
++        public String engineGetCertificateAlias(java.security.cert.Certificate cert) {
++            return mDelegate.engineGetCertificateAlias(cert);
++        }
++
++        @Override
++        public void engineStore(java.io.OutputStream stream, char[] password)
++                throws java.security.cert.CertificateException, java.io.IOException,
++                       java.security.NoSuchAlgorithmException {
++            mDelegate.engineStore(stream, password);
++        }
++
++        @Override
++        public void engineLoad(java.io.InputStream stream, char[] password)
++                throws java.security.cert.CertificateException, java.io.IOException,
++                       java.security.NoSuchAlgorithmException {
++            mDelegate.engineLoad(stream, password);
++        }
++    }
++
++    private static void setPifStaticField(java.lang.reflect.Field f, Object value) throws Exception {
++        f.setAccessible(true);
++        try {
++            java.lang.reflect.Field accessFlags = java.lang.reflect.Field.class.getDeclaredField("accessFlags");
++            accessFlags.setAccessible(true);
++            accessFlags.setInt(f, f.getModifiers() & ~java.lang.reflect.Modifier.FINAL);
++            accessFlags.setAccessible(false);
++        } catch (NoSuchFieldException ignored) { }
++        f.set(null, value);
++        f.setAccessible(false);
++    }
++
++    private static void applyPifBuildFields(java.util.Map<String, String> map, boolean logChanges) {
++        try {
++            String[] strProps = {"FINGERPRINT", "MANUFACTURER", "BRAND", "MODEL", "PRODUCT", "DEVICE", "ID", "TYPE", "TAGS"};
++            for (String prop : strProps) {
++                String val = map.get(prop);
++                if (val != null && !val.isEmpty()) {
++                    java.lang.reflect.Field f = android.os.Build.class.getDeclaredField(prop);
++                    setPifStaticField(f, val);
++                }
++            }
++
++            String[] verProps = {"RELEASE", "INCREMENTAL", "SECURITY_PATCH"};
++            for (String prop : verProps) {
++                String val = map.get(prop);
++                if (val != null && !val.isEmpty()) {
++                    java.lang.reflect.Field f = android.os.Build.VERSION.class.getDeclaredField(prop);
++                    setPifStaticField(f, val);
++                }
++            }
++
++            String initialSdk = map.get("DEVICE_INITIAL_SDK_INT");
++            if (initialSdk != null && !initialSdk.isEmpty()) {
++                try {
++                    int sdkVal = Integer.parseInt(initialSdk);
++                    java.lang.reflect.Field sdkInt = android.os.Build.VERSION.class.getDeclaredField("DEVICE_INITIAL_SDK_INT");
++                    setPifStaticField(sdkInt, sdkVal);
++                } catch (NoSuchFieldException | NumberFormatException ignored) { }
++            }
++            if (logChanges) {
++                android.util.Log.i("PIF", "Applied Java Build properties (" + map.get("MODEL") + ")");
++            }
++        } catch (Exception e) {
++            android.util.Log.e("PIF", "Failed to apply Java Build properties", e);
++        }
++    }
++
++    private static void installPifKeyStoreProvider(String processName) {
++        try {
++            java.security.Provider current = java.security.Security.getProvider("AndroidKeyStore");
++            if (current == null || current instanceof PifKeyStoreProvider) {
++                return;
++            }
++            java.security.KeyStore keyStore = java.security.KeyStore.getInstance("AndroidKeyStore");
++            java.lang.reflect.Field keyStoreSpi = keyStore.getClass().getDeclaredField("keyStoreSpi");
++            keyStoreSpi.setAccessible(true);
++            java.security.KeyStoreSpi delegate = (java.security.KeyStoreSpi) keyStoreSpi.get(keyStore);
++            keyStoreSpi.setAccessible(false);
++            if (delegate == null) {
++                return;
++            }
++            java.security.Provider customProvider = new PifKeyStoreProvider(current, delegate);
++            java.security.Security.removeProvider("AndroidKeyStore");
++            java.security.Security.insertProviderAt(customProvider, 1);
++            android.util.Log.i("PIF", "Wrapped AndroidKeyStore provider for " + processName);
++        } catch (Throwable t) {
++            android.util.Log.e("PIF", "Failed to wrap AndroidKeyStore provider", t);
++        }
++    }
++
 +    private static void applyPifBuildSpoof(String processName) {
 +        try {
-+            if ("1".equals(android.os.SystemProperties.get("persist.sys.pif.disable", "0"))) {
++            if ("1".equals(android.os.SystemProperties.get("persist.sys.pif.disable", "0"))
++                    || "1".equals(android.os.SystemProperties.get("sys.pif.external", "0"))
++                    || "1".equals(android.system.Os.getenv("PIF_EXTERNAL_ACTIVE"))) {
++                android.util.Log.i("PIF", "External/disabled PIF flag active; skipping built-in Java spoof for " + processName);
 +                return;
 +            }
 +            String roSystemFp = android.os.SystemProperties.get("ro.system.build.fingerprint", "");
 +            if (!roSystemFp.isEmpty() && !roSystemFp.equals(android.os.Build.FINGERPRINT)) {
 +                android.util.Log.i("PIF", "External Build.FINGERPRINT detected; skipping built-in Java spoof for " + processName);
++                return;
++            }
++            java.security.Provider ksProvider = java.security.Security.getProvider("AndroidKeyStore");
++            if (ksProvider != null
++                    && !"android.security.keystore2.AndroidKeyStoreProvider".equals(ksProvider.getClass().getName())) {
++                android.util.Log.i("PIF", "External AndroidKeyStore provider detected; skipping built-in Java spoof for " + processName);
 +                return;
 +            }
 +            java.util.Map<String, String> map = new java.util.HashMap<>();
@@ -64,6 +267,7 @@ index d0a5fae2c..6ce9ac9c9 100644
 +                map.put("DEVICE_INITIAL_SDK_INT", "33");
 +            }
 +            map.put("spoofBuild", android.os.SystemProperties.get("sys.pif.spoof_build", "true"));
++            map.put("spoofProvider", android.os.SystemProperties.get("sys.pif.spoof_provider", "false"));
 +            map.put("spoofVendingBuild", android.os.SystemProperties.get("sys.pif.spoof_vending_build", "true"));
 +            map.put("spoofVendingSdk", android.os.SystemProperties.get("sys.pif.spoof_vending_sdk", "false"));
 +
@@ -80,60 +284,33 @@ index d0a5fae2c..6ce9ac9c9 100644
 +
 +            boolean spoofBuild = !"false".equalsIgnoreCase(map.get("spoofBuild"))
 +                    && !"0".equals(map.get("spoofBuild"));
++            boolean spoofProvider = "true".equalsIgnoreCase(map.get("spoofProvider"))
++                    || "1".equals(map.get("spoofProvider"));
 +            boolean spoofVendingBuild = "true".equalsIgnoreCase(map.get("spoofVendingBuild"))
 +                    || "1".equals(map.get("spoofVendingBuild"));
 +            boolean spoofVendingSdk = "true".equalsIgnoreCase(map.get("spoofVendingSdk"))
 +                    || "1".equals(map.get("spoofVendingSdk"));
 +
-+            boolean isVending = "com.android.vending".equals(processName);
-+            if (isVending && !spoofVendingBuild) {
-+                if (spoofVendingSdk && android.os.Build.VERSION.SDK_INT > 32) {
++            if ("com.android.vending".equals(processName)) {
++                if (spoofVendingBuild) {
++                    applyPifBuildFields(map, true);
++                } else if (spoofVendingSdk && android.os.Build.VERSION.SDK_INT > 32) {
 +                    java.lang.reflect.Field sdk = android.os.Build.VERSION.class.getDeclaredField("SDK_INT");
-+                    sdk.setAccessible(true);
-+                    sdk.setInt(null, 32);
-+                    sdk.setAccessible(false);
++                    setPifStaticField(sdk, 32);
 +                    android.util.Log.i("PIF", "Spoofed Vending SDK_INT to 32");
 +                }
 +                return;
 +            }
-+            if (!isVending && !spoofBuild) {
-+                return;
-+            }
 +
-+            String[] strProps = {"FINGERPRINT", "MANUFACTURER", "BRAND", "MODEL", "PRODUCT", "DEVICE", "ID", "TYPE", "TAGS"};
-+            for (String prop : strProps) {
-+                String val = map.get(prop);
-+                if (val != null && !val.isEmpty()) {
-+                    java.lang.reflect.Field f = android.os.Build.class.getDeclaredField(prop);
-+                    f.setAccessible(true);
-+                    f.set(null, val);
-+                    f.setAccessible(false);
-+                }
-+            }
++            sPifSpoofMap = map;
++            sPifSpoofBuild = spoofBuild;
 +
-+            String[] verProps = {"RELEASE", "INCREMENTAL", "SECURITY_PATCH"};
-+            for (String prop : verProps) {
-+                String val = map.get(prop);
-+                if (val != null && !val.isEmpty()) {
-+                    java.lang.reflect.Field f = android.os.Build.VERSION.class.getDeclaredField(prop);
-+                    f.setAccessible(true);
-+                    f.set(null, val);
-+                    f.setAccessible(false);
-+                }
++            if (spoofProvider) {
++                installPifKeyStoreProvider(processName);
 +            }
-+
-+            String initialSdk = map.get("DEVICE_INITIAL_SDK_INT");
-+            if (initialSdk != null && !initialSdk.isEmpty()) {
-+                try {
-+                    int sdkVal = Integer.parseInt(initialSdk);
-+                    java.lang.reflect.Field sdkInt = android.os.Build.VERSION.class.getDeclaredField("DEVICE_INITIAL_SDK_INT");
-+                    sdkInt.setAccessible(true);
-+                    sdkInt.setInt(null, sdkVal);
-+                    sdkInt.setAccessible(false);
-+                } catch (NoSuchFieldException | NumberFormatException ignored) { }
++            if (spoofBuild) {
++                applyPifBuildFields(map, true);
 +            }
-+
-+            android.util.Log.i("PIF", "Successfully spoofed Java Build properties for " + processName);
 +        } catch (Exception e) {
 +            android.util.Log.e("PIF", "Failed to spoof Java Build properties", e);
 +        }
@@ -153,7 +330,7 @@ index 2b61a21bc..e9cdd6cc8 100644
                  "fd_utils.cpp",
                  "android_hardware_input_InputWindowHandle.cpp",
 diff --git a/core/jni/com_android_internal_os_Zygote.cpp b/core/jni/com_android_internal_os_Zygote.cpp
-index 15a7ee4a0..422f22e21 100644
+index 15a7ee4a0..cc5677a16 100644
 --- a/core/jni/com_android_internal_os_Zygote.cpp
 +++ b/core/jni/com_android_internal_os_Zygote.cpp
 @@ -86,6 +86,7 @@
@@ -164,7 +341,7 @@ index 15a7ee4a0..422f22e21 100644
  #include "nativebridge/native_bridge.h"
  
  #if defined(__BIONIC__)
-@@ -2195,6 +2196,22 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids,
+@@ -2195,6 +2196,28 @@ static void SpecializeCommon(JNIEnv* env, uid_t uid, gid_t gid, jintArray gids,
      // Unset the SIGCHLD handler, but keep ignoring SIGHUP (rationale in SetSignalHandlers).
      UnsetChldSignalHandler();
  
@@ -172,13 +349,19 @@ index 15a7ee4a0..422f22e21 100644
 +        std::string process_name_str = nice_name.value();
 +        
 +        if (process_name_str == "com.google.android.gms.unstable") {
-+            pif::Config config = pif::loadConfigFromSystemProperties();
-+            if (config.spoofProps) {
-+                bool success = pif::property_virtualizer::install(config);
-+                if (!success) {
-+                    ALOGE("Virtualization failed for %s", process_name_str.c_str());
-+                } else {
-+                    ALOGI("Virtualization succeeded for %s", process_name_str.c_str());
++            if (pif::property_virtualizer::hasPrivatePropertyMappings()) {
++                setenv("PIF_EXTERNAL_ACTIVE", "1", 1);
++                ALOGI("External PropertyVirtualizer detected; skipping built-in hooks for %s",
++                      process_name_str.c_str());
++            } else {
++                pif::Config config = pif::loadConfigFromSystemProperties();
++                if (config.spoofProps) {
++                    bool success = pif::property_virtualizer::install(config);
++                    if (!success) {
++                        ALOGE("Virtualization failed for %s", process_name_str.c_str());
++                    } else {
++                        ALOGI("Virtualization succeeded for %s", process_name_str.c_str());
++                    }
 +                }
 +            }
 +        }
@@ -189,10 +372,10 @@ index 15a7ee4a0..422f22e21 100644
          if (env->ExceptionCheck()) {
 diff --git a/core/jni/pif_config.cpp b/core/jni/pif_config.cpp
 new file mode 100644
-index 000000000..aecdea71f
+index 000000000..c65f4886a
 --- /dev/null
 +++ b/core/jni/pif_config.cpp
-@@ -0,0 +1,335 @@
+@@ -0,0 +1,337 @@
 +#include "pif_config.hpp"
 +
 +#include <array>
@@ -491,7 +674,8 @@ index 000000000..aecdea71f
 +    }
 +
 +    Config loadConfigFromSystemProperties() {
-+        if (getSysProp("persist.sys.pif.disable") == "1") {
++        if (getSysProp("persist.sys.pif.disable") == "1" ||
++            getSysProp("sys.pif.external") == "1") {
 +            return parseConfig("spoofBuild=false\nspoofProps=false\nspoofProvider=false\nspoofSignature=false\nspoofVendingBuild=false\nspoofVendingSdk=false\nDEBUG=false\n");
 +        }
 +        std::string content;
@@ -516,11 +700,12 @@ index 000000000..aecdea71f
 +        }
 +        std::string sb = getSysProp("sys.pif.spoof_build");
 +        std::string spf = getSysProp("sys.pif.spoof_props");
++        std::string spr = getSysProp("sys.pif.spoof_provider");
 +        std::string svb = getSysProp("sys.pif.spoof_vending_build");
 +        std::string svs = getSysProp("sys.pif.spoof_vending_sdk");
 +        content += "spoofBuild=" + (sb.empty() ? std::string("true") : sb) + "\n";
 +        content += "spoofProps=" + (spf.empty() ? std::string("true") : spf) + "\n";
-+        content += "spoofProvider=false\n";
++        content += "spoofProvider=" + (spr.empty() ? std::string("false") : spr) + "\n";
 +        content += "spoofSignature=false\n";
 +        content += "spoofVendingBuild=" + (svb.empty() ? std::string("true") : svb) + "\n";
 +        content += "spoofVendingSdk=" + (svs.empty() ? std::string("false") : svs) + "\n";
@@ -567,10 +752,10 @@ index 000000000..5799783c9
 +
 diff --git a/core/jni/property_virtualizer.cpp b/core/jni/property_virtualizer.cpp
 new file mode 100644
-index 000000000..0ecd46ac9
+index 000000000..a41e8a998
 --- /dev/null
 +++ b/core/jni/property_virtualizer.cpp
-@@ -0,0 +1,544 @@
+@@ -0,0 +1,562 @@
 +#include "property_virtualizer.hpp"
 +
 +#include <android/log.h>
@@ -780,7 +965,7 @@ index 000000000..0ecd46ac9
 +    if (name == "ro.build.fingerprint") {
 +        return mapValue(config, "FINGERPRINT");
 +    }
-+    if (name == "ro.build.id" || name.ends_with(".build.id")) {
++    if (name == "ro.build.id") {
 +        if (!config.buildId.empty()) return config.buildId.c_str();
 +        return mapValue(config, "ID");
 +    }
@@ -793,16 +978,14 @@ index 000000000..0ecd46ac9
 +    if (name == "ro.product.brand") {
 +        return mapValue(config, "BRAND");
 +    }
-+    if (name == "ro.product.manufacturer") {
-+        return mapValue(config, "MANUFACTURER");
-+    }
 +    if (name == "ro.product.model") {
 +        return mapValue(config, "MODEL");
 +    }
-+    if (name == "ro.build.version.security_patch" || name.ends_with(".security_patch")) {
++    if (name == "ro.build.version.security_patch") {
 +        return config.securityPatch.empty() ? nullptr : config.securityPatch.c_str();
 +    }
-+    if (name.ends_with("api_level")) {
++    if (name == "ro.board.first_api_level") return "32";
++    if (name == "ro.product.first_api_level") {
 +        return config.deviceInitialSdkInt.empty() ? nullptr : config.deviceInitialSdkInt.c_str();
 +    }
 +    return nullptr;
@@ -1025,6 +1208,26 @@ index 000000000..0ecd46ac9
 +
 +} // namespace
 +
++bool hasPrivatePropertyMappings() {
++    FILE *maps = fopen("/proc/self/maps", "r");
++    if (maps == nullptr) {
++        return false;
++    }
++    bool found = false;
++    char line[512];
++    while (fgets(line, sizeof(line), maps) != nullptr) {
++        MapsLine entry = {};
++        if (parseMapsLine(line, entry) &&
++            entry.path.starts_with(kPropertyDirectory) &&
++            entry.permissions[3] == 'p') {
++            found = true;
++            break;
++        }
++    }
++    fclose(maps);
++    return found;
++}
++
 +bool install(const Config &config) {
 +    State state{.config = config};
 +    __system_property_foreach(warmupCallback, nullptr);
@@ -1117,15 +1320,19 @@ index 000000000..0ecd46ac9
 +
 diff --git a/core/jni/property_virtualizer.hpp b/core/jni/property_virtualizer.hpp
 new file mode 100644
-index 000000000..88b476309
+index 000000000..7d8c7344b
 --- /dev/null
 +++ b/core/jni/property_virtualizer.hpp
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,19 @@
 +#pragma once
 +
 +#include "pif_config.hpp"
 +
 +namespace pif::property_virtualizer {
++
++// Returns true if any /dev/__properties__ mapping is already private (MAP_PRIVATE),
++// indicating an external Zygisk PropertyVirtualizer already patched this process.
++[[nodiscard]] bool hasPrivatePropertyMappings();
 +
 +// Patches configured property overrides directly into this process's property
 +// area mappings: each affected area is re-mapped MAP_FIXED as a private mapping
@@ -1136,7 +1343,6 @@ index 000000000..88b476309
 +[[nodiscard]] bool install(const Config &config);
 +
 +}
-+
 -- 
 2.47.3
 

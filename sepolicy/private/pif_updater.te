@@ -8,7 +8,10 @@ net_domain(pif_updater)
 
 allow pif_updater shell_exec:file rx_file_perms;
 allow pif_updater toolbox_exec:file rx_file_perms;
-allow pif_updater system_file:file execute_no_trans;
+allow pif_updater system_file:dir r_dir_perms;
+allow pif_updater system_file:file { r_file_perms execute_no_trans };
+allow pif_updater adb_data_file:dir r_dir_perms;
+allow pif_updater adb_data_file:file r_file_perms;
 
 set_prop(pif_updater, system_gold_pif_prop)
 

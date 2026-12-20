@@ -6,5 +6,8 @@ service pif_updater /system_ext/bin/pif_updater.sh
     disabled
     seclabel u:r:pif_updater:s0
 
-on property:sys.boot_completed=1 && property:sys.pif.fetched=
+on post-fs-data
+    exec - root root -- /system_ext/bin/pif_updater.sh --check-external
+
+on property:sys.boot_completed=1 && property:sys.pif.fetched= && property:sys.pif.external=
     start pif_updater

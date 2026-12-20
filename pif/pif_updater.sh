@@ -18,6 +18,40 @@ log_err() {
     /system/bin/log -t PIFUpdater -p e "$1"
 }
 
+has_external_pif() {
+    for mod in playintegrityfix playintegrityfork tricky_store teesimulator; do
+        if [ -d "/data/adb/modules/$mod" ] \
+            && [ ! -f "/data/adb/modules/$mod/disable" ] \
+            && [ ! -f "/data/adb/modules/$mod/remove" ]; then
+            echo "$mod"
+            return 0
+        fi
+    done
+    if [ -f "/data/adb/pif.prop" ] || [ -f "/data/adb/pif.json" ]; then
+        echo "custom_pif"
+        return 0
+    fi
+    return 1
+}
+
+if [ "${1:-}" = "--check-external" ]; then
+    EXT="$(has_external_pif || true)"
+    if [ -n "$EXT" ]; then
+        setprop sys.pif.external 1
+        setprop sys.pif.fetched 1
+        log_msg "External module ($EXT) active; disabling built-in PIF"
+    fi
+    exit 0
+fi
+
+EXT="$(has_external_pif || true)"
+if [ -n "$EXT" ]; then
+    setprop sys.pif.external 1
+    setprop sys.pif.fetched 1
+    log_msg "External module ($EXT) active; disabling built-in PIF"
+    exit 0
+fi
+
 # Strictly once per boot
 if [ "$(getprop sys.pif.fetched)" = "1" ]; then
     exit 0
