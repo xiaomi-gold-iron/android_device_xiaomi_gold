@@ -33,7 +33,7 @@ index d0a5fae2c..6ce9ac9c9 100644
  
          // Initialize the default http proxy in this process.
          Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, "Setup proxies");
-@@ -9735,4 +9739,97 @@ public final class ActivityThread extends ClientTransactionHandler
+@@ -9735,4 +9739,105 @@ public final class ActivityThread extends ClientTransactionHandler
      // ------------------ Regular JNI ------------------------
      private native void nPurgePendingResources();
      private native void nInitZygoteChildHeapProfiling();
@@ -192,7 +192,7 @@ new file mode 100644
 index 000000000..aecdea71f
 --- /dev/null
 +++ b/core/jni/pif_config.cpp
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,335 @@
 +#include "pif_config.hpp"
 +
 +#include <array>
