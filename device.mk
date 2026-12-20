@@ -480,6 +480,14 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.wifi.passpoint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.passpoint.xml \
     frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml
 
+# Fonts
+ifeq ($(wildcard external/google-fonts/google-sans-flex/fonts.mk),)
+ifneq ($(wildcard external/robolectric/nativeruntime/src/main/resources/fonts/GoogleSansFlex-Regular.ttf),)
+PRODUCT_COPY_FILES += \
+    external/robolectric/nativeruntime/src/main/resources/fonts/GoogleSansFlex-Regular.ttf:$(TARGET_COPY_OUT_PRODUCT)/fonts/GoogleSansFlex-Regular.ttf
+endif
+endif
+
 # Inherit the proprietary files
 $(call inherit-product, vendor/xiaomi/gold/gold-vendor.mk)
 $(call inherit-product-if-exists, vendor/xiaomi/miuicamera-gold/miuicamera.mk)
