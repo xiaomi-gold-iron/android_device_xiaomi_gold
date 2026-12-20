@@ -43,8 +43,8 @@ index d0a5fae2c..6ce9ac9c9 100644
 +            if ("1".equals(android.os.SystemProperties.get("persist.sys.pif.disable", "0"))) {
 +                return;
 +            }
-+            String roFp = android.os.SystemProperties.get("ro.build.fingerprint", "");
-+            if (!roFp.isEmpty() && !roFp.equals(android.os.Build.FINGERPRINT)) {
++            String roSystemFp = android.os.SystemProperties.get("ro.system.build.fingerprint", "");
++            if (!roSystemFp.isEmpty() && !roSystemFp.equals(android.os.Build.FINGERPRINT)) {
 +                android.util.Log.i("PIF", "External Build.FINGERPRINT detected; skipping built-in Java spoof for " + processName);
 +                return;
 +            }
@@ -570,7 +570,7 @@ new file mode 100644
 index 000000000..0ecd46ac9
 --- /dev/null
 +++ b/core/jni/property_virtualizer.cpp
-@@ -0,0 +1,542 @@
+@@ -0,0 +1,544 @@
 +#include "property_virtualizer.hpp"
 +
 +#include <android/log.h>
@@ -780,7 +780,7 @@ index 000000000..0ecd46ac9
 +    if (name == "ro.build.fingerprint") {
 +        return mapValue(config, "FINGERPRINT");
 +    }
-+    if (name == "ro.build.id") {
++    if (name == "ro.build.id" || name.ends_with(".build.id")) {
 +        if (!config.buildId.empty()) return config.buildId.c_str();
 +        return mapValue(config, "ID");
 +    }
@@ -793,14 +793,16 @@ index 000000000..0ecd46ac9
 +    if (name == "ro.product.brand") {
 +        return mapValue(config, "BRAND");
 +    }
++    if (name == "ro.product.manufacturer") {
++        return mapValue(config, "MANUFACTURER");
++    }
 +    if (name == "ro.product.model") {
 +        return mapValue(config, "MODEL");
 +    }
-+    if (name == "ro.build.version.security_patch") {
++    if (name == "ro.build.version.security_patch" || name.ends_with(".security_patch")) {
 +        return config.securityPatch.empty() ? nullptr : config.securityPatch.c_str();
 +    }
-+    if (name == "ro.board.first_api_level") return "32";
-+    if (name == "ro.product.first_api_level") {
++    if (name.ends_with("api_level")) {
 +        return config.deviceInitialSdkInt.empty() ? nullptr : config.deviceInitialSdkInt.c_str();
 +    }
 +    return nullptr;
