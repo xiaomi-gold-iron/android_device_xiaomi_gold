@@ -18,22 +18,27 @@ log_err() {
     /system/bin/log -t PIFUpdater -p e "$1"
 }
 
-has_external_pif() {
-    for f in /data/adb/pif.prop /data/adb/pif.json /data/adb/custom.pif.prop /data/adb/custom.pif.json; do
-        if [ -f "$f" ]; then
-            echo "custom_pif"
-            return 0
-        fi
+has_module_payload() {
+    mod_dir="$1"
+    if [ -f "$mod_dir/post-fs-data.sh" ] || [ -f "$mod_dir/service.sh" ] || [ -d "$mod_dir/system" ]; then
+        return 0
+    fi
+    for so in "$mod_dir"/zygisk/*.so; do
+        [ -e "$so" ] && return 0
     done
+    return 1
+}
 
+has_external_pif() {
     for mod_dir in /data/adb/modules/*; do
         [ -d "$mod_dir" ] || continue
         [ ! -f "$mod_dir/disable" ] && [ ! -f "$mod_dir/remove" ] || continue
+        has_module_payload "$mod_dir" || continue
 
         mod_name="${mod_dir##*/}"
         mod_lower="$(printf '%s' "$mod_name" | tr 'A-Z' 'a-z')"
         case "$mod_lower" in
-            *pif*|*playintegrity*|*play_integrity*|*integrity*|*tricky*|*teesimulator*|*tee_simulator*|*yurikey*)
+            *pif*|*playintegrity*|*play_integrity*)
                 echo "$mod_name"
                 return 0
                 ;;
@@ -47,7 +52,7 @@ has_external_pif() {
         done
 
         if [ -f "$mod_dir/module.prop" ] \
-            && grep -qiE '^(id|name)=.*(pif|play.?integrity|tricky.?store|tee.?simulator|yurikey)' "$mod_dir/module.prop" 2>/dev/null; then
+            && grep -qiE '^(id|name)=.*(pif|play.?integrity)' "$mod_dir/module.prop" 2>/dev/null; then
             echo "$mod_name"
             return 0
         fi
