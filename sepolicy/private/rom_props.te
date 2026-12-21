@@ -1,0 +1,9 @@
+# Restrict Lineage/Rising/EvoX diagnostic properties from untrusted apps
+set_prop(system_server, system_gold_rom_prop)
+set_prop(system_app, system_gold_rom_prop)
+get_prop(system_server, system_gold_rom_prop)
+get_prop(system_app, system_gold_rom_prop)
+get_prop(priv_app, system_gold_rom_prop)
+get_prop(platform_app, system_gold_rom_prop)
+get_prop(priv_app_36, system_gold_rom_prop)
+get_prop(platform_app_36, system_gold_rom_prop)
