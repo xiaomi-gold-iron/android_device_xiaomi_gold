@@ -19,18 +19,40 @@ log_err() {
 }
 
 has_external_pif() {
-    for mod in playintegrityfix playintegrityfork tricky_store teesimulator; do
-        if [ -d "/data/adb/modules/$mod" ] \
-            && [ ! -f "/data/adb/modules/$mod/disable" ] \
-            && [ ! -f "/data/adb/modules/$mod/remove" ]; then
-            echo "$mod"
+    for f in /data/adb/pif.prop /data/adb/pif.json /data/adb/custom.pif.prop /data/adb/custom.pif.json; do
+        if [ -f "$f" ]; then
+            echo "custom_pif"
             return 0
         fi
     done
-    if [ -f "/data/adb/pif.prop" ] || [ -f "/data/adb/pif.json" ]; then
-        echo "custom_pif"
-        return 0
-    fi
+
+    for mod_dir in /data/adb/modules/*; do
+        [ -d "$mod_dir" ] || continue
+        [ ! -f "$mod_dir/disable" ] && [ ! -f "$mod_dir/remove" ] || continue
+
+        mod_name="${mod_dir##*/}"
+        mod_lower="$(printf '%s' "$mod_name" | tr 'A-Z' 'a-z')"
+        case "$mod_lower" in
+            *pif*|*playintegrity*|*play_integrity*|*integrity*|*tricky*|*teesimulator*|*tee_simulator*|*yurikey*)
+                echo "$mod_name"
+                return 0
+                ;;
+        esac
+
+        for cfg in "$mod_dir/pif.prop" "$mod_dir/pif.json" "$mod_dir/custom.pif.prop" "$mod_dir/custom.pif.json"; do
+            if [ -f "$cfg" ]; then
+                echo "$mod_name"
+                return 0
+            fi
+        done
+
+        if [ -f "$mod_dir/module.prop" ] \
+            && grep -qiE '^(id|name)=.*(pif|play.?integrity|tricky.?store|tee.?simulator|yurikey)' "$mod_dir/module.prop" 2>/dev/null; then
+            echo "$mod_name"
+            return 0
+        fi
+    done
+
     return 1
 }
 
@@ -52,15 +74,10 @@ if [ -n "$EXT" ]; then
     exit 0
 fi
 
-# Strictly once per boot
-if [ "$(getprop sys.pif.fetched)" = "1" ]; then
+# Always fetch fresh fingerprint on boot; only mark fetched once we succeed
+if [ "$(getprop sys.pif.fetched)" = "1" ] && [ -n "$(getprop sys.pif.fingerprint)" ]; then
     exit 0
 fi
-
-mark_done() {
-    setprop sys.pif.fetched 1
-}
-trap mark_done EXIT
 
 # Wait cleanly for network connectivity with bounded backoff (~86s max)
 NET_READY=0
@@ -136,6 +153,7 @@ fi
 OLD_FP="$(getprop sys.pif.fingerprint)"
 if [ "$OLD_FP" = "$FINGERPRINT" ] \
     && [ "$(getprop sys.pif.security_patch)" = "$SECURITY_PATCH" ]; then
+    setprop sys.pif.fetched 1
     log_msg "sys.pif.* already up to date ($ID)"
     exit 0
 fi
@@ -145,6 +163,7 @@ setprop sys.pif.model "$MODEL"
 setprop sys.pif.security_patch "$SECURITY_PATCH"
 setprop sys.pif.initial_sdk "$INITIAL_SDK"
 setprop sys.pif.fingerprint "$FINGERPRINT"
+setprop sys.pif.fetched 1
 
 log_msg "Updated sys.pif.* to $MODEL ($ID / $SECURITY_PATCH)"
 
