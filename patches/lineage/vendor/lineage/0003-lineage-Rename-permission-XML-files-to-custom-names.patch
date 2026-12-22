@@ -1,0 +1,57 @@
+From 3e2612d4ec26c6c3ed9406596fd613dced1a24b6 Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <ayuschatterjee2003@gmail.com>
+Date: Tue, 22 Dec 2026 13:41:55 +0800
+Subject: [PATCH] lineage: Rename installed permission XML files to custom
+ names
+
+Keep the lineage-sdk feature and permission definitions intact while
+renaming the installed /product/etc/permissions/org.lineageos.*.xml
+targets to custom.*.xml so path-based ROM scanners cannot match the
+default LineageOS filenames.
+---
+ config/common.mk             |  2 +-
+ config/lineage_sdk_common.mk | 16 ++++++++--------
+ 2 files changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/config/common.mk b/config/common.mk
+index e493f00..c3f8471 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -148,7 +148,7 @@ $(call inherit-product-if-exists, packages/apps/SystemUIClocks/clocks.mk)
+ 
+ # This is Lineage!
+ PRODUCT_COPY_FILES += \
+-    vendor/lineage/config/permissions/org.lineageos.android.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.android.xml
++    vendor/lineage/config/permissions/org.lineageos.android.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.android.xml
+ 
+ # Enable transitional log for Privileged permissions
+ PRODUCT_PRODUCT_PROPERTIES += \
+diff --git a/config/lineage_sdk_common.mk b/config/lineage_sdk_common.mk
+index 933b69e..e7b7c57 100644
+--- a/config/lineage_sdk_common.mk
++++ b/config/lineage_sdk_common.mk
+@@ -1,13 +1,13 @@
+ # Permissions for lineage sdk services
+ PRODUCT_COPY_FILES += \
+-    vendor/lineage/config/permissions/org.lineageos.accessories.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.accessories.xml \
+-    vendor/lineage/config/permissions/org.lineageos.globalactions.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.globalactions.xml \
+-    vendor/lineage/config/permissions/org.lineageos.hardware.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.hardware.xml \
+-    vendor/lineage/config/permissions/org.lineageos.health.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.health.xml \
+-    vendor/lineage/config/permissions/org.lineageos.livedisplay.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.livedisplay.xml \
+-    vendor/lineage/config/permissions/org.lineageos.profiles.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.profiles.xml \
+-    vendor/lineage/config/permissions/org.lineageos.settings.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.settings.xml \
+-    vendor/lineage/config/permissions/org.lineageos.trust.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/org.lineageos.trust.xml
++    vendor/lineage/config/permissions/org.lineageos.accessories.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.accessories.xml \
++    vendor/lineage/config/permissions/org.lineageos.globalactions.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.globalactions.xml \
++    vendor/lineage/config/permissions/org.lineageos.hardware.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.hardware.xml \
++    vendor/lineage/config/permissions/org.lineageos.health.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.health.xml \
++    vendor/lineage/config/permissions/org.lineageos.livedisplay.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.livedisplay.xml \
++    vendor/lineage/config/permissions/org.lineageos.profiles.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.profiles.xml \
++    vendor/lineage/config/permissions/org.lineageos.settings.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.settings.xml \
++    vendor/lineage/config/permissions/org.lineageos.trust.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/custom.trust.xml
+ 
+ # Lineage Platform Library
+ PRODUCT_PACKAGES += \
+-- 
+2.47.3
+

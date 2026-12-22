@@ -1,0 +1,178 @@
+From 23b70eb555704915ca364df7d20ee39ff94b1c4e Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <ayuschatterjee2003@gmail.com>
+Date: Tue, 22 Dec 2026 13:41:55 +0800
+Subject: [PATCH] pm: Hide LineageOS features and shared libs from third-party
+ apps
+
+Unprivileged third-party apps can fingerprint a LineageOS-based ROM by
+querying PackageManager for org.lineageos.* system features and shared
+library names even when the packages themselves are filtered.
+
+Add caller-aware ROM entry filtering in AppsFilterBase and apply it at
+the PackageManager Binder boundaries (hasSystemFeature,
+getSystemAvailableFeatures, getSystemSharedLibraryNames,
+getSystemSharedLibraryNamesAndPaths, and PackageManagerNative) so
+unprivileged apps cannot enumerate org.lineageos.* or lineageos.*
+entries while system, shell, and privileged callers keep full visibility.
+---
+ .../com/android/server/pm/AppsFilterBase.java | 22 ++++++++---
+ .../server/pm/IPackageManagerBase.java        | 38 ++++++++++++++++---
+ .../server/pm/PackageManagerNative.java       |  5 +++
+ .../server/pm/PackageManagerService.java      |  9 ++++-
+ 4 files changed, 63 insertions(+), 11 deletions(-)
+
+diff --git a/services/core/java/com/android/server/pm/AppsFilterBase.java b/services/core/java/com/android/server/pm/AppsFilterBase.java
+index 9253a229f..d92259ba0 100644
+--- a/services/core/java/com/android/server/pm/AppsFilterBase.java
++++ b/services/core/java/com/android/server/pm/AppsFilterBase.java
+@@ -414,6 +414,22 @@ public abstract class AppsFilterBase implements AppsFilterSnapshot {
+         return lastDot >= 0 ? "com.android." + packageName.substring(lastDot + 1) : "com.android." + packageName;
+     }
+ 
++    public static boolean isHiddenRomEntry(@Nullable String name) {
++        return name != null && (isRomPackage(name) || name.startsWith("lineageos."));
++    }
++
++    public static boolean canAccessHiddenPackages(@NonNull Computer snapshot, int callingUid) {
++        final int callingAppId = UserHandle.getAppId(callingUid);
++        if (callingAppId < Process.FIRST_APPLICATION_UID) {
++            return true;
++        }
++        final Pair<PackageStateInternal, SharedUserApi> p =
++                snapshot.getPackageOrSharedUser(callingAppId);
++        final Object callingSetting = p == null ? null
++                : (p.first != null ? p.first : p.second);
++        return canAccessHiddenPackages(snapshot, callingUid, callingSetting);
++    }
++
+     public static boolean shouldHideFromUid(@NonNull Computer snapshot, int callingUid,
+             @Nullable String targetPackageName) {
+         if (!isHiddenPackage(targetPackageName)) {
+@@ -428,11 +444,7 @@ public abstract class AppsFilterBase implements AppsFilterSnapshot {
+         if (targetSetting != null && targetSetting.getAppId() == callingAppId) {
+             return false;
+         }
+-        final Pair<PackageStateInternal, SharedUserApi> p =
+-                snapshot.getPackageOrSharedUser(callingAppId);
+-        final Object callingSetting = p == null ? null
+-                : (p.first != null ? p.first : p.second);
+-        return !canAccessHiddenPackages(snapshot, callingUid, callingSetting);
++        return !canAccessHiddenPackages(snapshot, callingUid);
+     }
+ 
+     private static boolean canAccessHiddenPackages(@NonNull Computer snapshot, int callingUid,
+diff --git a/services/core/java/com/android/server/pm/IPackageManagerBase.java b/services/core/java/com/android/server/pm/IPackageManagerBase.java
+index e373b8b37..1621cddb2 100644
+--- a/services/core/java/com/android/server/pm/IPackageManagerBase.java
++++ b/services/core/java/com/android/server/pm/IPackageManagerBase.java
+@@ -68,6 +68,7 @@ import com.android.server.pm.pkg.PackageStateInternal;
+ import com.android.server.pm.verify.domain.DomainVerificationManagerInternal;
+ import com.android.server.pm.verify.domain.proxy.DomainVerificationProxyV1;
+ 
++import java.util.ArrayList;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Objects;
+@@ -809,22 +810,45 @@ public abstract class IPackageManagerBase extends IPackageManager.Stub {
+     @Override
+     @Deprecated
+     public final String[] getSystemSharedLibraryNames() {
+-        ArrayMap<String, String> namesAndPaths = snapshot().getSystemSharedLibraryNamesAndPaths();
++        final Computer snapshot = snapshot();
++        final ArrayMap<String, String> namesAndPaths =
++                snapshot.getSystemSharedLibraryNamesAndPaths();
+         if (namesAndPaths.isEmpty()) {
+             return null;
+         }
++        final boolean filterRom = !AppsFilterBase.canAccessHiddenPackages(
++                snapshot, Binder.getCallingUid());
+         final int size = namesAndPaths.size();
+-        final String[] libs = new String[size];
++        final ArrayList<String> libs = new ArrayList<>(size);
+         for (int i = 0; i < size; i++) {
+-            libs[i] = namesAndPaths.keyAt(i);
++            final String name = namesAndPaths.keyAt(i);
++            if (filterRom && AppsFilterBase.isHiddenRomEntry(name)) {
++                continue;
++            }
++            libs.add(name);
+         }
+-        return libs;
++        return libs.isEmpty() ? null : libs.toArray(new String[0]);
+     }
+ 
+     @Override
+     @Deprecated
+     public final Map<String, String> getSystemSharedLibraryNamesAndPaths() {
+-        return snapshot().getSystemSharedLibraryNamesAndPaths();
++        final Computer snapshot = snapshot();
++        final ArrayMap<String, String> namesAndPaths =
++                snapshot.getSystemSharedLibraryNamesAndPaths();
++        if (namesAndPaths.isEmpty()
++                || AppsFilterBase.canAccessHiddenPackages(snapshot, Binder.getCallingUid())) {
++            return namesAndPaths;
++        }
++        final int size = namesAndPaths.size();
++        final ArrayMap<String, String> filtered = new ArrayMap<>(size);
++        for (int i = 0; i < size; i++) {
++            final String name = namesAndPaths.keyAt(i);
++            if (!AppsFilterBase.isHiddenRomEntry(name)) {
++                filtered.put(name, namesAndPaths.valueAt(i));
++            }
++        }
++        return filtered;
+     }
+ 
+     @Override
+@@ -882,6 +906,10 @@ public abstract class IPackageManagerBase extends IPackageManager.Stub {
+     @Override
+     @Deprecated
+     public final boolean hasSystemFeature(String name, int version) {
++        if (AppsFilterBase.isHiddenRomEntry(name)
++                && !AppsFilterBase.canAccessHiddenPackages(snapshot(), Binder.getCallingUid())) {
++            return false;
++        }
+         return mService.hasSystemFeature(name, version);
+     }
+ 
+diff --git a/services/core/java/com/android/server/pm/PackageManagerNative.java b/services/core/java/com/android/server/pm/PackageManagerNative.java
+index da0790eda..efa036070 100644
+--- a/services/core/java/com/android/server/pm/PackageManagerNative.java
++++ b/services/core/java/com/android/server/pm/PackageManagerNative.java
+@@ -234,6 +234,11 @@ final class PackageManagerNative extends IPackageManagerNative.Stub {
+ 
+     @Override
+     public boolean hasSystemFeature(String featureName, int version) {
++        if (AppsFilterBase.isHiddenRomEntry(featureName)
++                && !AppsFilterBase.canAccessHiddenPackages(
++                        mPm.snapshotComputer(), Binder.getCallingUid())) {
++            return false;
++        }
+         return mPm.hasSystemFeature(featureName, version);
+     }
+ 
+diff --git a/services/core/java/com/android/server/pm/PackageManagerService.java b/services/core/java/com/android/server/pm/PackageManagerService.java
+index 4dd41cd5c..aeb4b6148 100644
+--- a/services/core/java/com/android/server/pm/PackageManagerService.java
++++ b/services/core/java/com/android/server/pm/PackageManagerService.java
+@@ -5779,9 +5779,16 @@ public class PackageManagerService implements PackageSender, TestUtilityService
+         @Override
+         public @NonNull ParceledListSlice<FeatureInfo> getSystemAvailableFeatures() {
+             // allow instant applications
++            final boolean filterRom = !AppsFilterBase.canAccessHiddenPackages(
++                    snapshotComputer(), Binder.getCallingUid());
+             ArrayList<FeatureInfo> res;
+             res = new ArrayList<>(mAvailableFeatures.size() + 1);
+-            res.addAll(mAvailableFeatures.values());
++            for (FeatureInfo feat : mAvailableFeatures.values()) {
++                if (filterRom && AppsFilterBase.isHiddenRomEntry(feat.name)) {
++                    continue;
++                }
++                res.add(feat);
++            }
+             final FeatureInfo fi = new FeatureInfo();
+             fi.reqGlEsVersion = SystemProperties.getInt("ro.opengles.version",
+                     FeatureInfo.GL_ES_VERSION_UNDEFINED);
+-- 
+2.47.3
+

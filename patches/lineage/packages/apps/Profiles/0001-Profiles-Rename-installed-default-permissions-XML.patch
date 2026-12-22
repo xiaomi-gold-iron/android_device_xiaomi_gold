@@ -1,0 +1,29 @@
+From ded8db2a56565053be873b30bd7967c22c3fce2b Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <ayuschatterjee2003@gmail.com>
+Date: Tue, 22 Dec 2026 13:41:55 +0800
+Subject: [PATCH] Profiles: Rename installed default-permissions XML
+
+Install the Profiles default permissions file as
+default-permissions_custom_profiles.xml instead of
+default-permissions_org.lineageos.profiles.xml so path checks do not
+flag it while DefaultPermissionGrantPolicy still loads it normally.
+
+Change-Id: I5cae1e6e6b194993f9a722ed5594096045ab4c45
+---
+ Android.bp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Android.bp b/Android.bp
+index a341d4f..8f1214e 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -30,5 +30,5 @@ prebuilt_etc {
+     system_ext_specific: true,
+     src: "default-permissions_org.lineageos.profiles.xml",
+     sub_dir: "default-permissions",
+-    filename_from_src: true,
++    filename: "default-permissions_custom_profiles.xml",
+ }
+-- 
+2.47.3
+
