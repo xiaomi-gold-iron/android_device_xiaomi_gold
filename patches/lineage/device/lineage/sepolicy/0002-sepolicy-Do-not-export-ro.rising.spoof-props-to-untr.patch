@@ -1,0 +1,25 @@
+From 4749f7983e666c7ddbc106be3fbcbe7ad094d969 Mon Sep 17 00:00:00 2001
+From: Ayus Chatterjee <ayuschatterjee2003@gmail.com>
+Date: Tue, 22 Dec 2026 17:12:25 +0800
+Subject: [PATCH] sepolicy: Do not export ro.rising.spoof props to untrusted
+ apps
+
+Remove the exported_config_prop entries for ro.rising.spoof.pif and
+ro.rising.spoof.trickystore so device trees can label ro.rising.* under
+a restricted system_internal_prop without exposing them to untrusted_app.
+---
+ common/private/property_contexts | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/common/private/property_contexts b/common/private/property_contexts
+index 682db0b..bf51299 100644
+--- a/common/private/property_contexts
++++ b/common/private/property_contexts
+@@ -87,5 +87,3 @@ ro.product.fingerprint u:object_r:build_prop:s0 exact string
+ persist.sys.pif.                       u:object_r:pif_prop:s0
+ 
+ # Spoofing defaults (device tree overridable)
+-ro.rising.spoof.pif                 u:object_r:exported_config_prop:s0 exact bool
+-ro.rising.spoof.trickystore         u:object_r:exported_config_prop:s0 exact bool
+-- 
+2.47.3
