@@ -7,7 +7,7 @@ Device tree for RisingOS Revived (Android 17). It is checked out at `device/xiao
 | Releases, what works, tested models | [risingos-gold](https://github.com/xiaomi-gold-iron/risingos-gold#readme) |
 | Known issues, what is untested or not done | [GitHub Issues](https://github.com/xiaomi-gold-iron/risingos-gold/issues) |
 | How to build | [local_manifests](https://github.com/xiaomi-gold-iron/local_manifests/tree/seventeen#readme) |
-| Kernel and modules | Built from [gilt_kernel_xiaomi_gold](https://github.com/xiaomi-gold-iron/gilt_kernel_xiaomi_gold/tree/a16-6.12) via `scripts/build-gilt-kernel.sh` (or prebuilt CI `gilt-6.12-vendor-modules` bundle) at `device/xiaomi/gold-kernel` |
+| Kernel and modules | Built inline from [gilt_kernel_xiaomi_gold](https://github.com/xiaomi-gold-iron/gilt_kernel_xiaomi_gold/tree/a16-6.12) at `kernel/xiaomi/gold` (`gold_defconfig`) |
 | Proprietary files | [android_vendor_xiaomi_gold](https://github.com/xiaomi-gold-iron/android_vendor_xiaomi_gold/tree/seventeen#readme) |
 
 ## Origin
@@ -18,7 +18,6 @@ Forked from [Dhterech's tree](https://github.com/Dhterech/android_device_xiaomi_
 
 | Script | What it fills |
 | --- | --- |
-| `scripts/build-gilt-kernel.sh` | Builds `kernel/xiaomi/gold` (`a16-6.12`) from source (2-stage GKI + MTK configs, DTBs, UAPI headers, and stripped `.ko` modules) into `device/xiaomi/gold-kernel` |
 | `extract-files.py` | `vendor/xiaomi/gold`, kept as [android_vendor_xiaomi_gold](https://github.com/xiaomi-gold-iron/android_vendor_xiaomi_gold/tree/seventeen#regenerating), from the stock package |
 | `patches/apply.sh lineage` | Commits that ROM's platform patches below onto the synced projects; run it after every `repo sync`. A patch that is already in the sources is skipped and named, and one that does not apply stops it |
 

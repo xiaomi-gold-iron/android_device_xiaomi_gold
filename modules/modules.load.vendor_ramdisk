@@ -61,7 +61,7 @@ mt6577_auxadc.ko
 emi.ko
 emi-mpu.ko
 emi-dummy.ko
-timer-mediatek.ko
+timer-mediatek-mtk.ko
 cache-parity.ko
 devmpu.ko
 mtk-icc-core.ko

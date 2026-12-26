@@ -61,7 +61,7 @@ mt6577_auxadc.ko
 emi.ko
 emi-mpu.ko
 emi-dummy.ko
-timer-mediatek.ko
+timer-mediatek-mtk.ko
 cache-parity.ko
 mtk-icc-core.ko
 mtk-smi.ko
@@ -169,3 +169,8 @@ hqsys_pcba.ko
 hqsys_misc.ko
 gf_spi_tee.ko
 fpc1022_tee.ko
+mt6359p-accdet.ko
+hq_notifier.ko
+xiaomi_touch.ko
+focaltech_tp.ko
+gt9916r.ko
