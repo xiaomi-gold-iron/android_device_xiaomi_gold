@@ -1,3 +1,5 @@
+mtk_task_data.ko
+page_pool.ko
 mtk-pwm.ko
 mtk_irtx_pwm.ko
 memory-amms.ko

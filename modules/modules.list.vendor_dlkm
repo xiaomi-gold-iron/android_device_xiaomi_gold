@@ -123,12 +123,14 @@ mtk_ppm_v3.ko
 mtk_qos.ko
 mtk_rpmsg_mbox.ko
 mtk_sec_heap.ko
+mtk_task_data.ko
 mtk_tinysys_ipi.ko
 mtk_u_ether.ko
 mtk_usb_f_rndis.ko
 musb_boost.ko
 nanohub.ko
 nvmem-mt635x-efuse.ko
+page_pool.ko
 powerhal_cpu_ctrl.ko
 reboot-mode.ko
 rfkill.ko
